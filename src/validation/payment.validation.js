@@ -35,10 +35,13 @@ export const createPaymentValidationSchema = Joi.object({
         "date.base": "Please select a valid payment date.",
         "any.required": "Payment date is required."
     }),
-    partyId: Joi.number().integer().positive().allow(null, '').optional(),
-    totalAmount: Joi.number().positive().precision(2).required().messages({
+    partyId: Joi.number().integer().positive().required().messages({
+        "number.base": "Please select a valid customer.",
+        "any.required": "Customer is required."
+    }),
+    totalAmount: Joi.number().min(0).precision(2).empty("").default(0).required().messages({
         "number.base": "Total received amount must be a number.",
-        "number.positive": "Total received amount must be greater than zero.",
+        "number.min": "Total received amount cannot be negative.",
         "any.required": "Total received amount is required."
     }),
     paymentModeId: Joi.number().integer().positive().required().messages({
