@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Card, Form, Row, Col, Button, Badge, FormCheck, Spinner, Modal } from 'react-bootstrap';
 import { useNavigate, useParams } from 'react-router-dom';
 import Flatpickr from "react-flatpickr";
@@ -51,6 +51,7 @@ import {
     useQuotationSubmit,
     useQuotationSpecs
 } from '../hooks';
+import { useGetSettings } from '../../settings/hooks/useSettings';
 
 import { useProducts } from '../../products/hooks/useApi';
 import { useCountryState } from '../../dashboard/hooks/api.hooks';
@@ -144,6 +145,10 @@ const QuotationForm = ({ mode = 'create' }) => {
     const { data: nextQuotationNumber } = useNextQuotationNumber();
     const { data: productsList = [] } = useProducts({ page: 1, pageSize: 200, status: 'ACTIVE' });
     const { data: billingStates = [] } = useCountryState();
+
+    const firmId = activeFirm?.id && activeFirm.id !== 'all' ? activeFirm.id : null;
+    const { data: firmSettings } = useGetSettings(firmId);
+    const appliedQuotationDefaultsRef = useRef(false);
 
 
     // Form Hook with Joi Validation Resolver
@@ -345,9 +350,27 @@ const QuotationForm = ({ mode = 'create' }) => {
         handleSubmit,
         setValue,
         watchedDiscountPercent,
-        defaultTncContent: DEFAULT_TNC_CONTENT,
-        defaultSpecialNotes: DEFAULT_SPECIAL_NOTES
+        defaultTncContent: firmSettings?.defaults?.quotation?.termsAndConditions || DEFAULT_TNC_CONTENT,
+        defaultSpecialNotes: firmSettings?.defaults?.quotation?.specialNotes || DEFAULT_SPECIAL_NOTES
     });
+
+    // Hydrate default terms & conditions from firm settings once when creating a new quotation
+    useEffect(() => {
+        if (isEditMode || isDuplicateMode) {
+            appliedQuotationDefaultsRef.current = false;
+            return;
+        }
+        if (firmSettings?.defaults?.quotation && !appliedQuotationDefaultsRef.current) {
+            const qDefs = firmSettings.defaults.quotation;
+            if (qDefs.paymentTerms) setValue('paymentTerms', qDefs.paymentTerms);
+            if (qDefs.deliveryPeriod) setValue('deliveryPeriod', qDefs.deliveryPeriod);
+            if (qDefs.freightBasis) setValue('freightBasis', qDefs.freightBasis);
+            if (qDefs.warrantyTerms) setValue('warrantyTerms', qDefs.warrantyTerms);
+            if (qDefs.termsAndConditions) setValue('termsAndConditions', qDefs.termsAndConditions);
+            if (qDefs.specialNotes) setValue('specialNotes', qDefs.specialNotes);
+            appliedQuotationDefaultsRef.current = true;
+        }
+    }, [firmSettings, isEditMode, isDuplicateMode, setValue]);
 
     if ((isEditMode || isDuplicateMode) && isQuotationLoading) {
         return (

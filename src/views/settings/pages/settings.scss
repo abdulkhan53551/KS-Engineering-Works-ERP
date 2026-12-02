@@ -1,0 +1,378 @@
+// ==========================================
+// Enterprise Settings Module SCSS
+// Premium Modern SaaS UI (Linear / Stripe Master-Detail Style)
+// ==========================================
+
+.settings-module {
+  --primary-color: #2563eb;
+  --primary-hover: #1d4ed8;
+  --card-border: #e2e8f0;
+  --card-bg: #ffffff;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --bg-subtle: #f8fafc;
+
+  // Header Banner
+  .settings-header-card {
+    background: #ffffff;
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 1.15rem 1.5rem;
+    box-shadow: 0 2px 14px rgba(15, 23, 42, 0.03);
+    margin-bottom: 1.25rem;
+  }
+
+  .header-icon-box {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+    color: #2563eb;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.12);
+  }
+
+  // Modern Segmented Tab Bar
+  .settings-nav-segmented {
+    display: inline-flex;
+    background: #f1f5f9;
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    gap: 4px;
+
+    .nav-link {
+      color: #64748b;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 7px 16px;
+      border-radius: 7px;
+      border: none;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+
+      &:hover:not(.active) {
+        color: #334155;
+        background: rgba(255, 255, 255, 0.5);
+      }
+
+      &.active {
+        color: #0f172a;
+        background: #ffffff;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+      }
+    }
+  }
+
+  // Master Selector List (Left Column)
+  .module-selector-card {
+    background: #ffffff;
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.02);
+    overflow: hidden;
+
+    .selector-header {
+      padding: 0.85rem 1.1rem;
+      border-bottom: 1px solid #f1f5f9;
+      background: #f8fafc;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+    }
+
+    .module-list {
+      padding: 0.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .module-list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      padding: 0.7rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+
+      &:hover:not(.active) {
+        background: #f8fafc;
+        border-color: #e2e8f0;
+      }
+
+      &.active {
+        background: #eff6ff;
+        border-color: #bfdbfe;
+        box-shadow: 0 1px 4px rgba(37, 99, 235, 0.08);
+
+        .module-title {
+          color: #1e40af;
+        }
+        .module-preview-pill {
+          background: #0f172a;
+          color: #38bdf8;
+          border-color: #0f172a;
+        }
+      }
+
+      .doc-icon-sm {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        flex-shrink: 0;
+      }
+
+      .module-title {
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: #0f172a;
+        line-height: 1.25;
+      }
+
+      .module-subtitle {
+        font-size: 0.72rem;
+        color: #64748b;
+        line-height: 1.25;
+      }
+
+      .module-preview-pill {
+        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #334155;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        padding: 3px 8px;
+        border-radius: 6px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+      }
+    }
+  }
+
+  // Document Numbering Studio Card (Single Active Detail Card)
+  .doc-number-card {
+    background: #ffffff;
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03);
+    overflow: hidden;
+
+    .card-header-bar {
+      padding: 1rem 1.35rem;
+      background: #ffffff;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .doc-icon-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .card-content-body {
+      padding: 1.25rem 1.35rem;
+    }
+  }
+
+  // Live Preview Hero Display Box
+  .preview-hero-box {
+    background: linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
+    border-radius: 12px;
+    padding: 0.95rem 1.2rem;
+    color: #ffffff;
+    box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.1), 0 4px 12px rgba(15, 23, 42, 0.12);
+    margin-bottom: 1.15rem;
+    position: relative;
+    overflow: hidden;
+
+    &::after {
+      content: "";
+      position: absolute;
+      top: -20px;
+      right: -20px;
+      width: 80px;
+      height: 80px;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.25) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .preview-header-label {
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.35rem;
+
+      .live-indicator {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: #38bdf8;
+        font-size: 0.65rem;
+
+        .live-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: #38bdf8;
+          box-shadow: 0 0 8px #38bdf8;
+          animation: pulseDot 2s infinite;
+        }
+      }
+    }
+
+    .preview-string {
+      font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+      font-size: 1.28rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #f8fafc;
+      word-break: break-all;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-wrap: wrap;
+
+      .token-prefix { color: #38bdf8; }
+      .token-sep { color: #94a3b8; opacity: 0.7; }
+      .token-year { color: #a78bfa; }
+      .token-num { color: #4ade80; }
+    }
+
+    .preview-summary-tags {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 0.45rem;
+      flex-wrap: wrap;
+
+      .summary-chip {
+        font-size: 0.68rem;
+        color: #cbd5e1;
+        background: rgba(255, 255, 255, 0.08);
+        padding: 2px 8px;
+        border-radius: 5px;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+      }
+    }
+  }
+
+  // Segmented Pill Button Groups for Controls
+  .control-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #475569;
+    margin-bottom: 0.35rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .pill-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    background: #f8fafc;
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+
+    .pill-btn {
+      flex: 1;
+      min-width: fit-content;
+      text-align: center;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #64748b;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+
+      &:hover:not(.active) {
+        color: #0f172a;
+        background: #f1f5f9;
+      }
+
+      &.active {
+        background: #ffffff;
+        color: #0f172a;
+        border-color: #cbd5e1;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+      }
+    }
+  }
+
+  // Custom Form Controls
+  .custom-input {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #0f172a;
+    transition: all 0.2s ease;
+
+    &:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+      outline: none;
+    }
+  }
+}
+
+@keyframes pulseDot {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+
+  50% {
+    transform: scale(1.3);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+}

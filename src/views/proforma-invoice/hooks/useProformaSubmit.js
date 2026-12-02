@@ -114,6 +114,8 @@ export const useProformaSubmit = ({
         if (isEditMode && !isDuplicateMode) {
             updateMutation.mutate({ id, data: payload });
         } else {
+            // Backend solely assigns atomic consecutive proforma_no under document_sequences
+            delete payload.proformaNo;
             createMutation.mutate(payload);
         }
     }, [

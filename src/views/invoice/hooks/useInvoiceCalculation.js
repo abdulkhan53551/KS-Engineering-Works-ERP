@@ -11,7 +11,8 @@ const useInvoiceCalculation = (props) => {
         companyStateId = 12,
         companyGstin,
         supplierGstCode: explicitSupplierGstCode,
-        statesList = []
+        statesList = [],
+        autoRoundOffEnabled = true
     } = props;
     const lastEditedFieldRef = useRef(null);
 
@@ -190,7 +191,7 @@ const useInvoiceCalculation = (props) => {
 
         const totalBeforeRound = taxableAmount + cgst + sgst + igst + finalOtherCharges;
         const autoRoundedTotal = Math.round(totalBeforeRound);
-        const autoRoundOff = autoRoundedTotal - totalBeforeRound;
+        const autoRoundOff = autoRoundOffEnabled ? (autoRoundedTotal - totalBeforeRound) : 0;
 
         const finalRoundOff = Number(roundOffManual ? userRoundOff : autoRoundOff);
         const finalTotal = totalBeforeRound + finalRoundOff;
@@ -208,7 +209,7 @@ const useInvoiceCalculation = (props) => {
             roundOff: finalRoundOff,
             total: finalTotal
         };
-    }, [itemsWithDiscount, roundOffManual, userRoundOff, otherCharges, isInterState]);
+    }, [itemsWithDiscount, roundOffManual, userRoundOff, otherCharges, isInterState, autoRoundOffEnabled]);
 
     useEffect(() => {
         if (!invoiceSummary || invoiceSummary.total === undefined) return;
@@ -272,13 +273,13 @@ const useInvoiceCalculation = (props) => {
             updateIfChanged("sgst", Number(invoiceSummary.sgst || 0).toFixed(2));
             updateIfChanged("igst", Number(invoiceSummary.igst || 0).toFixed(2));
 
-            if (!roundOffManual && totalSub > 0) {
+            if (!roundOffManual && (totalSub > 0 || !autoRoundOffEnabled)) {
                 updateIfChanged("roundOff", Number(invoiceSummary.roundOff || 0).toFixed(2));
             }
 
             updateIfChanged("total", Number(invoiceSummary.total || 0).toFixed(2));
         }
-    }, [invoiceSummary, getValues, setValue, roundOffManual, items, otherCharges]);
+    }, [invoiceSummary, getValues, setValue, roundOffManual, items, otherCharges, autoRoundOffEnabled]);
 
     return {
         lastEditedFieldRef,

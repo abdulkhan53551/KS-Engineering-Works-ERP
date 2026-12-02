@@ -9,6 +9,7 @@ import {
     getInvoiceChallan,
     getInvoiceChallanById,
     getInvoiceChallanPagination,
+    getNextChallanNumber,
     restoreInvoiceChallan,
     updateInvoiceChallan
 } from "../api";
@@ -59,6 +60,19 @@ export const useGetInvoiceChallan = ({ page, pageSize, search, trash = false }) 
     });
 };
 
+// Get next expected challan number
+export const useNextChallanNumber = (enabled = true) => {
+    return useQuery({
+        queryKey: ["nextChallanNumber"],
+        queryFn: getNextChallanNumber,
+        enabled,
+        staleTime: 0,
+        gcTime: 0,
+        refetchOnMount: "always",
+        select: (res) => res?.data?.nextChallanNumber || res?.data?.challanNo || ""
+    });
+};
+
 // Get invoice challan by id
 export const useGetInvoiceChallanById = (id = 0) => {
     return useQuery({
@@ -84,6 +98,7 @@ export const useCreatInvoiceChallan = () => {
                 queryClient.invalidateQueries({ queryKey: ['invoiceChallanList'] });
                 queryClient.invalidateQueries({ queryKey: ['invoiceChallanPagination'] });
                 queryClient.invalidateQueries({ queryKey: ['unmappedInvoiceChallan'] });
+                queryClient.invalidateQueries({ queryKey: ['nextChallanNumber'] });
                 navigate(`/sales/challans/${challanId}/edit`, { replace: true });
             }
         }

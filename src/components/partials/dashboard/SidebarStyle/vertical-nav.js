@@ -97,7 +97,7 @@ const VerticalNav = memo(() => {
         if (pathname.startsWith('/purchase')) return 'sidebar-purchase';
         if (pathname.startsWith('/payments')) return 'sidebar-payments';
         if (pathname.includes('/employee')) return 'sidebar-employees';
-        if (pathname.includes('/firms') || pathname.startsWith('/parties')) return 'sidebar-organization';
+        if (pathname.includes('/firms') || pathname.startsWith('/parties') || pathname.startsWith('/settings')) return 'sidebar-organization';
         if (pathname.startsWith('/masters')) return 'sidebar-masters';
         if (pathname.includes('/user') || pathname.includes('/admin/roles-permissions')) return 'sidebar-user';
         return null;
@@ -341,6 +341,12 @@ const VerticalNav = memo(() => {
                     />
                     <Accordion.Collapse eventKey="sidebar-organization">
                         <ul className="sub-nav">
+                            <SubNavItem
+                                to="/settings"
+                                label="Firm Settings & Numbering"
+                                miniLetter="S"
+                                isActive={pathname.startsWith('/settings')}
+                            />
                             <SubNavItem
                                 to="/firms"
                                 label="Firms & Branches"
