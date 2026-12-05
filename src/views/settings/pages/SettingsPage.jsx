@@ -1,51 +1,57 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Container, Nav, Button, Spinner, Alert } from 'react-bootstrap';
-import { useSelector } from 'react-redux';
 import { FaCogs, FaHashtag, FaFileContract, FaSave, FaBuilding, FaUndo, FaExclamationCircle } from 'react-icons/fa';
-import { useGetSettings, useUpdateSettings } from '../hooks/useSettings';
+import { useActiveFirmSettings, useUpdateSettings } from '../hooks/useSettings';
+import { validateFirmSettings } from '../../../validation/settings.validation';
 import NumberingSettingsTab from '../components/NumberingSettingsTab';
 import DefaultsSettingsTab from '../components/DefaultsSettingsTab';
 import './settings.scss';
 
 const SettingsPage = () => {
-    const { activeFirm } = useSelector((state) => state.firmReducer || state.firm || {});
-
-    // Resolve active firm from Redux or localStorage fallback
-    const resolvedActiveFirm = useMemo(() => {
-        if (activeFirm) return activeFirm;
-        try {
-            const saved = localStorage.getItem('activeFirm');
-            return saved ? JSON.parse(saved) : null;
-        } catch {
-            return null;
-        }
-    }, [activeFirm]);
-
-    const rawFirmId = resolvedActiveFirm?.id ?? resolvedActiveFirm?.firm_id;
-    const firmId = rawFirmId && rawFirmId !== 'all' ? Number(rawFirmId) : null;
-
-    const { data: serverSettings, isLoading, isError, error, refetch } = useGetSettings(firmId);
+    const { firmId, firmSettings: serverSettings, isLoading, isError, error, refetch } = useActiveFirmSettings();
     const updateMutation = useUpdateSettings();
 
     const [activeTab, setActiveTab] = useState('numbering');
     const [localSettings, setLocalSettings] = useState(null);
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+    const [validationErrors, setValidationErrors] = useState({});
+    const [errorFocusTarget, setErrorFocusTarget] = useState(null);
 
     // Sync server data to local form state
     useEffect(() => {
         if (serverSettings) {
             setLocalSettings(serverSettings);
             setHasUnsavedChanges(false);
+            setValidationErrors({});
+            setErrorFocusTarget(null);
         }
     }, [serverSettings]);
 
     const handleSettingsChange = (updated) => {
         setLocalSettings(updated);
         setHasUnsavedChanges(true);
+        if (Object.keys(validationErrors).length > 0) {
+            const { errors } = validateFirmSettings(updated);
+            setValidationErrors(errors);
+        }
     };
 
     const handleSave = () => {
         if (!firmId || !localSettings) return;
+        const { isValid, errors, firstErrorPath } = validateFirmSettings(localSettings);
+        if (!isValid) {
+            setValidationErrors(errors);
+            if (firstErrorPath?.startsWith('defaults.')) {
+                setActiveTab('defaults');
+            } else if (firstErrorPath?.startsWith('numbering.')) {
+                setActiveTab('numbering');
+            }
+            setErrorFocusTarget(firstErrorPath ? { path: firstErrorPath, nonce: Date.now() } : null);
+            return;
+        }
+
+        setValidationErrors({});
+        setErrorFocusTarget(null);
         updateMutation.mutate(
             { firmId, settings: localSettings },
             {
@@ -60,6 +66,8 @@ const SettingsPage = () => {
         if (serverSettings) {
             setLocalSettings(serverSettings);
             setHasUnsavedChanges(false);
+            setValidationErrors({});
+            setErrorFocusTarget(null);
         }
     };
 
@@ -191,12 +199,15 @@ const SettingsPage = () => {
                     <NumberingSettingsTab
                         settings={localSettings}
                         onChange={handleSettingsChange}
+                        errors={validationErrors}
+                        focusTarget={errorFocusTarget}
                     />
                 )}
                 {activeTab === 'defaults' && (
                     <DefaultsSettingsTab
                         settings={localSettings}
                         onChange={handleSettingsChange}
+                        errors={validationErrors}
                     />
                 )}
             </div>

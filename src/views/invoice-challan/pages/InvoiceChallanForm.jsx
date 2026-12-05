@@ -5,6 +5,7 @@ import Flatpickr from "react-flatpickr";
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { joiResolver } from '@hookform/resolvers/joi';
 import { useGetInvoiceChallanById, useNextChallanNumber } from '../hooks/useApi';
+import { useActiveFirmSettings, useHydrateModuleDefaults } from '../../settings/hooks/useSettings';
 import useHandleSubmit from '../hooks/useHandleSubmit';
 import useFormInit from '../hooks/useFormInit';
 import useChallanPartySync from '../hooks/useChallanPartySync';
@@ -90,6 +91,7 @@ const InvoiceChallan = ({ mode }) => {
    const isEditMode = Boolean(mode === 'edit');
 
    const { data: nextChallanNumber = '' } = useNextChallanNumber(!isEditMode);
+   const { firmSettings } = useActiveFirmSettings();
 
    const {
       register, handleSubmit, setValue, getValues, reset, control, formState: { errors }
@@ -108,6 +110,16 @@ const InvoiceChallan = ({ mode }) => {
          setValue('challanNo', nextChallanNumber);
       }
    }, [isEditMode, nextChallanNumber, setValue]);
+
+   useHydrateModuleDefaults({
+      enabled: !isEditMode,
+      defaults: firmSettings?.defaults?.challan,
+      onApply: (cDefs) => {
+         if (cDefs.termsAndConditions && !getValues('notes')) {
+            setValue('notes', cDefs.termsAndConditions, { shouldDirty: false });
+         }
+      }
+   });
 
    const watchedStatus = useWatch({ control, name: "status" });
    const watchedCustomerName = useWatch({ control, name: "customerName" });

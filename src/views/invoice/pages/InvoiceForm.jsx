@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useState, useRef } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Row, Col, Form, Card, FormCheck, Button, Badge, Spinner } from 'react-bootstrap';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { useSelector } from 'react-redux';
 import Flatpickr from "react-flatpickr";
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { joiResolver } from '@hookform/resolvers/joi';
@@ -9,7 +8,7 @@ import useHandleSubmit from '../hooks/useHandleSubmit';
 import SubmitButton from '../../../components/SubmitButton';
 import QuickPaymentModal from '../../payments/components/modals/QuickPaymentModal';
 import { useGetInvoiceChallanById } from '../../invoice-challan/hooks/useApi';
-import { useGetSettings } from '../../settings/hooks/useSettings';
+import { useActiveFirmSettings, useHydrateModuleDefaults } from '../../settings/hooks/useSettings';
 import {
    FaRegCalendarAlt,
    FaTimes,
@@ -126,12 +125,8 @@ const InvoiceForm = ({ mode }) => {
 
    const isDuplicateMode = !!(mode === 'duplicate');
 
-   const { activeFirm } = useSelector((state) => state.firmReducer || state.firm || {});
-   const rawFirmId = activeFirm?.id ?? activeFirm?.firm_id;
-   const firmId = rawFirmId && rawFirmId !== 'all' ? Number(rawFirmId) : null;
-   const { data: firmSettings } = useGetSettings(firmId);
+   const { firmSettings } = useActiveFirmSettings();
    const autoRoundOffEnabled = firmSettings?.defaults?.invoice?.autoRoundOff !== false;
-   const appliedInvoiceDefaultsRef = useRef(false);
 
    const { data: sourceChallan } = useGetInvoiceChallanById(fromChallanId ? Number(fromChallanId) : 0);
 
@@ -295,20 +290,16 @@ const InvoiceForm = ({ mode }) => {
    });
    useFormInit({ invoice, mode, setValue, reset, control, defaultFormValue });
 
-   // Hydrate default Payment Due Days from firm settings in Create mode
-   useEffect(() => {
-      if (isEditMode || isDuplicateMode) {
-         appliedInvoiceDefaultsRef.current = false;
-         return;
-      }
-      if (firmSettings?.defaults?.invoice && !appliedInvoiceDefaultsRef.current) {
-         const days = Math.max(0, Number(firmSettings.defaults.invoice.dueDays ?? 0));
+   useHydrateModuleDefaults({
+      enabled: !isEditMode && !isDuplicateMode,
+      defaults: firmSettings?.defaults?.invoice,
+      onApply: (invDefs) => {
+         const days = Math.max(0, Number(invDefs.dueDays ?? 0));
          const invDate = getValues('invoiceDate') || new Date();
          setValue('dueDays', days, { shouldDirty: false });
          setValue('dueDate', moment(invDate).add(days, 'days').toDate(), { shouldDirty: false });
-         appliedInvoiceDefaultsRef.current = true;
       }
-   }, [firmSettings, isEditMode, isDuplicateMode, setValue, getValues]);
+   });
 
    // Conversion from existing Delivery Challan
    useEffect(() => {

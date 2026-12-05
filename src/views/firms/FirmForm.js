@@ -69,7 +69,7 @@ const FirmForm = ({ mode }) => {
     // Load initial data in edit mode
     useEffect(() => {
         if (firm && isEditMode) {
-            const { firmId: fId, firmAddressId, firmBankAccountId, ...rest } = firm;
+            const { firmId: fId, firmAddressId, firmBankAccountId, invoicePrefix, invoiceStartNumber, notesFooter, ...rest } = firm;
 
             setMetaIds({
                 firmAddressId: firmAddressId,

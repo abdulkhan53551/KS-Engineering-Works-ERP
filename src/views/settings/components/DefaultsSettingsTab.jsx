@@ -2,11 +2,18 @@ import React from 'react';
 import { Row, Col, Card, Form } from 'react-bootstrap';
 import { FaFileAlt, FaFileInvoice, FaTruck, FaShieldAlt, FaClock, FaCoins, FaCheck } from 'react-icons/fa';
 
-const DefaultsSettingsTab = ({ settings, onChange }) => {
+const DefaultsSettingsTab = ({ settings, onChange, errors = {} }) => {
     const defaults = settings?.defaults || {};
     const quotationDefaults = defaults?.quotation || {};
     const invoiceDefaults = defaults?.invoice || {};
     const challanDefaults = defaults?.challan || {};
+
+    const renderFeedback = (path) =>
+        errors[path] ? (
+            <Form.Control.Feedback type="invalid" className="d-block">
+                {errors[path]}
+            </Form.Control.Feedback>
+        ) : null;
 
     const handleQuotationChange = (field, value) => {
         onChange({
@@ -95,8 +102,10 @@ const DefaultsSettingsTab = ({ settings, onChange }) => {
                                         className="custom-input w-100"
                                         placeholder="e.g. 30 Days from delivery"
                                         value={quotationDefaults.paymentTerms || ''}
+                                        isInvalid={Boolean(errors['defaults.quotation.paymentTerms'])}
                                         onChange={(e) => handleQuotationChange('paymentTerms', e.target.value)}
                                     />
+                                    {renderFeedback('defaults.quotation.paymentTerms')}
                                 </Col>
 
                                 <Col md={6}>
@@ -111,8 +120,10 @@ const DefaultsSettingsTab = ({ settings, onChange }) => {
                                         className="custom-input w-100"
                                         placeholder="e.g. 4-6 Weeks from PO"
                                         value={quotationDefaults.deliveryPeriod || ''}
+                                        isInvalid={Boolean(errors['defaults.quotation.deliveryPeriod'])}
                                         onChange={(e) => handleQuotationChange('deliveryPeriod', e.target.value)}
                                     />
+                                    {renderFeedback('defaults.quotation.deliveryPeriod')}
                                 </Col>
 
                                 <Col md={6}>
@@ -127,8 +138,10 @@ const DefaultsSettingsTab = ({ settings, onChange }) => {
                                         className="custom-input w-100"
                                         placeholder="e.g. Ex-Works Nashik / Extra at actuals"
                                         value={quotationDefaults.freightBasis || ''}
+                                        isInvalid={Boolean(errors['defaults.quotation.freightBasis'])}
                                         onChange={(e) => handleQuotationChange('freightBasis', e.target.value)}
                                     />
+                                    {renderFeedback('defaults.quotation.freightBasis')}
                                 </Col>
 
                                 <Col md={6}>
@@ -143,8 +156,10 @@ const DefaultsSettingsTab = ({ settings, onChange }) => {
                                         className="custom-input w-100"
                                         placeholder="e.g. 12 Months against manufacturing defects"
                                         value={quotationDefaults.warrantyTerms || ''}
+                                        isInvalid={Boolean(errors['defaults.quotation.warrantyTerms'])}
                                         onChange={(e) => handleQuotationChange('warrantyTerms', e.target.value)}
                                     />
+                                    {renderFeedback('defaults.quotation.warrantyTerms')}
                                 </Col>
 
                                 <Col md={6}>
@@ -156,8 +171,10 @@ const DefaultsSettingsTab = ({ settings, onChange }) => {
                                         style={{ fontSize: '0.8rem', lineHeight: '1.5' }}
                                         placeholder="Standard commercial and dispute clauses..."
                                         value={quotationDefaults.termsAndConditions || ''}
+                                        isInvalid={Boolean(errors['defaults.quotation.termsAndConditions'])}
                                         onChange={(e) => handleQuotationChange('termsAndConditions', e.target.value)}
                                     />
+                                    {renderFeedback('defaults.quotation.termsAndConditions')}
                                 </Col>
 
                                 <Col md={6}>
@@ -169,8 +186,10 @@ const DefaultsSettingsTab = ({ settings, onChange }) => {
                                         style={{ fontSize: '0.8rem', lineHeight: '1.5' }}
                                         placeholder="Precision machining / drawing adherence notes..."
                                         value={quotationDefaults.specialNotes || ''}
+                                        isInvalid={Boolean(errors['defaults.quotation.specialNotes'])}
                                         onChange={(e) => handleQuotationChange('specialNotes', e.target.value)}
                                     />
+                                    {renderFeedback('defaults.quotation.specialNotes')}
                                 </Col>
                             </Row>
                         </div>
@@ -209,10 +228,16 @@ const DefaultsSettingsTab = ({ settings, onChange }) => {
                                         type="number"
                                         size="sm"
                                         min={0}
+                                        max={3650}
                                         className="custom-input w-100"
-                                        value={invoiceDefaults.dueDays !== undefined ? invoiceDefaults.dueDays : 0}
-                                        onChange={(e) => handleInvoiceChange('dueDays', Math.max(0, parseInt(e.target.value, 10) || 0))}
+                                        value={invoiceDefaults.dueDays !== undefined && invoiceDefaults.dueDays !== null ? invoiceDefaults.dueDays : 0}
+                                        isInvalid={Boolean(errors['defaults.invoice.dueDays'])}
+                                        onChange={(e) => handleInvoiceChange(
+                                            'dueDays',
+                                            e.target.value === '' ? '' : Number(e.target.value)
+                                        )}
                                     />
+                                    {renderFeedback('defaults.invoice.dueDays')}
                                     <small className="text-muted" style={{ fontSize: '0.72rem' }}>
                                         Auto-calculates Due Date = Invoice Date + Days (Default: 0)
                                     </small>
@@ -243,8 +268,10 @@ const DefaultsSettingsTab = ({ settings, onChange }) => {
                                         style={{ fontSize: '0.8rem', lineHeight: '1.5' }}
                                         placeholder="Terms printed at the bottom of Tax Invoices..."
                                         value={invoiceDefaults.termsAndConditions || ''}
+                                        isInvalid={Boolean(errors['defaults.invoice.termsAndConditions'])}
                                         onChange={(e) => handleInvoiceChange('termsAndConditions', e.target.value)}
                                     />
+                                    {renderFeedback('defaults.invoice.termsAndConditions')}
                                 </Col>
                             </Row>
                         </div>
@@ -274,18 +301,20 @@ const DefaultsSettingsTab = ({ settings, onChange }) => {
                         </div>
 
                         <div className="card-content-body flex-grow-1">
-                            <div className="control-label">Challan Terms & Acknowledgment Note</div>
+                            <div className="control-label">Default Remarks / Dispatch Instructions</div>
                             <Form.Control
                                 as="textarea"
                                 rows={6}
                                 className="custom-input w-100 font-monospace"
                                 style={{ fontSize: '0.8rem', lineHeight: '1.5' }}
-                                placeholder="e.g. Received the above mentioned goods in sound and good condition..."
+                                placeholder="e.g. Materials dispatched in good condition. Receiver to inspect and sign proof of delivery."
                                 value={challanDefaults.termsAndConditions || ''}
+                                isInvalid={Boolean(errors['defaults.challan.termsAndConditions'])}
                                 onChange={(e) => handleChallanChange('termsAndConditions', e.target.value)}
                             />
+                            {renderFeedback('defaults.challan.termsAndConditions')}
                             <small className="text-muted mt-2 d-block" style={{ fontSize: '0.72rem' }}>
-                                Printed at the bottom of delivery challan dispatch slips.
+                                Pre-fills Remarks / Dispatch Instructions on new Delivery Challans and prints under "Special Notes &amp; Instructions" on the PDF.
                             </small>
                         </div>
                     </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Row, Col, Form } from 'react-bootstrap';
 import {
     FaFileInvoice,
@@ -8,7 +8,8 @@ import {
     FaReceipt,
     FaMoneyCheckAlt,
     FaInfoCircle,
-    FaRedoAlt
+    FaRedoAlt,
+    FaExclamationCircle
 } from 'react-icons/fa';
 
 export const calculateTokens = (config = {}) => {
@@ -131,14 +132,25 @@ const getModuleConfig = (numbering, mod) => {
     };
 };
 
-const NumberingSettingsTab = ({ settings, onChange }) => {
+const NumberingSettingsTab = ({ settings, onChange, errors = {}, focusTarget = null }) => {
     const [selectedModuleKey, setSelectedModuleKey] = useState('invoice');
     const numbering = settings?.numbering || {};
+
+    useEffect(() => {
+        const path = focusTarget?.path;
+        if (!path || !path.startsWith('numbering.')) return;
+        const [, moduleKey] = path.split('.');
+        if (moduleKey && MODULES.some((m) => m.key === moduleKey)) {
+            setSelectedModuleKey(moduleKey);
+        }
+    }, [focusTarget]);
 
     const activeModule = MODULES.find(m => m.key === selectedModuleKey) || MODULES[0];
     const activeCfg = getModuleConfig(numbering, activeModule);
     const { parts, yearLabel, paddingLabel, sepLabel } = calculateTokens(activeCfg);
     const ActiveIcon = activeModule.icon;
+    const prefixError = errors[`numbering.${activeModule.key}.prefix`];
+    const startNumberError = errors[`numbering.${activeModule.key}.startNumber`];
 
     const handleFieldChange = (moduleKey, field, value) => {
         const currentModule = numbering[moduleKey] || {};
@@ -195,6 +207,9 @@ const NumberingSettingsTab = ({ settings, onChange }) => {
                                 const { fullString } = calculateTokens(cfg);
                                 const IconComp = mod.icon;
                                 const isActive = mod.key === activeModule.key;
+                                const hasModuleError = Object.keys(errors).some((k) =>
+                                    k.startsWith(`numbering.${mod.key}.`)
+                                );
 
                                 return (
                                     <button
@@ -211,7 +226,16 @@ const NumberingSettingsTab = ({ settings, onChange }) => {
                                                 <IconComp />
                                             </div>
                                             <div className="text-truncate">
-                                                <div className="module-title text-truncate">{mod.title}</div>
+                                                <div className="module-title text-truncate d-flex align-items-center gap-1.5">
+                                                    <span>{mod.title}</span>
+                                                    {hasModuleError && (
+                                                        <FaExclamationCircle
+                                                            className="text-danger flex-shrink-0"
+                                                            size={12}
+                                                            title="Validation error in this document series"
+                                                        />
+                                                    )}
+                                                </div>
                                                 <div className="module-subtitle text-truncate">{mod.subtitle}</div>
                                             </div>
                                         </div>
@@ -293,7 +317,7 @@ const NumberingSettingsTab = ({ settings, onChange }) => {
                                 <Row className="g-3">
                                     <Col sm={7}>
                                         <div className="control-label">
-                                            <span>Prefix String</span>
+                                            <span>Prefix String <span className="text-danger">*</span></span>
                                             <small className="text-muted fw-normal">e.g. KS/{activeModule.defaultPrefix}</small>
                                         </div>
                                         <Form.Control
@@ -302,23 +326,40 @@ const NumberingSettingsTab = ({ settings, onChange }) => {
                                             className="custom-input w-100"
                                             placeholder={`e.g. ${activeModule.defaultPrefix}`}
                                             value={activeCfg.prefix || ''}
+                                            isInvalid={Boolean(prefixError)}
                                             onChange={(e) => handleFieldChange(activeModule.key, 'prefix', e.target.value)}
                                         />
+                                        {prefixError && (
+                                            <Form.Control.Feedback type="invalid" className="d-block">
+                                                {prefixError}
+                                            </Form.Control.Feedback>
+                                        )}
                                     </Col>
 
                                     <Col sm={5}>
                                         <div className="control-label">
-                                            <span>Starting Sequence #</span>
+                                            <span>Starting Sequence # <span className="text-danger">*</span></span>
                                             <small className="text-muted fw-normal">Start</small>
                                         </div>
                                         <Form.Control
                                             type="number"
                                             size="sm"
                                             min={1}
+                                            max={999999}
                                             className="custom-input w-100"
-                                            value={activeCfg.startNumber || 1}
-                                            onChange={(e) => handleFieldChange(activeModule.key, 'startNumber', parseInt(e.target.value, 10) || 1)}
+                                            value={activeCfg.startNumber !== undefined && activeCfg.startNumber !== null ? activeCfg.startNumber : 1}
+                                            isInvalid={Boolean(startNumberError)}
+                                            onChange={(e) => handleFieldChange(
+                                                activeModule.key,
+                                                'startNumber',
+                                                e.target.value === '' ? '' : Number(e.target.value)
+                                            )}
                                         />
+                                        {startNumberError && (
+                                            <Form.Control.Feedback type="invalid" className="d-block">
+                                                {startNumberError}
+                                            </Form.Control.Feedback>
+                                        )}
                                     </Col>
                                 </Row>
 
