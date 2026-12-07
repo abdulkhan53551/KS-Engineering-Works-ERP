@@ -2,9 +2,18 @@ import moment from "moment";
 import { useCreatPurchaseOrder, useUpdatePurchaseOrder } from "./useApi";
 
 const useHandleSubmit = (props) => {
-    const { poId, isEditMode } = props;
-    const { mutate: createPurchaseOrder, isPending: createPurchaseOrderIsPending } = useCreatPurchaseOrder();
-    const { mutate: updatePurchaseOrder, isPending: updatePurchaseOrderIsPending } = useUpdatePurchaseOrder(poId);
+    const { poId, isEditMode, setError, setFocus } = props;
+    const handleDuplicateError = (msg) => {
+        setError?.('poNo', { type: 'manual', message: msg });
+        setFocus?.('poNo');
+    };
+
+    const { mutate: createPurchaseOrder, isPending: createPurchaseOrderIsPending } = useCreatPurchaseOrder({
+        onDuplicateError: handleDuplicateError
+    });
+    const { mutate: updatePurchaseOrder, isPending: updatePurchaseOrderIsPending } = useUpdatePurchaseOrder(poId, {
+        onDuplicateError: handleDuplicateError
+    });
 
     const onSubmit = (data) => {
         if (createPurchaseOrderIsPending || updatePurchaseOrderIsPending) return false;

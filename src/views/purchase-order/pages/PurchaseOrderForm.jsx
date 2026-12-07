@@ -11,6 +11,7 @@ import usePoPartySync from '../hooks/usePoPartySync';
 import usePoItems from '../hooks/usePoItems';
 import { createPurchaseOrderValidationSchema, updatePurchaseOrderValidationSchema } from '../../../validation/purchaseOrder.validation';
 import SubmitButton from '../../../components/SubmitButton';
+import { selectOnFocusProps } from '../../../utilities/formHelpers';
 import {
    FaRegCalendarAlt,
    FaBoxes,
@@ -82,7 +83,7 @@ const PurchaseOrderForm = ({ mode }) => {
    const isEditMode = Boolean(mode === 'edit');
 
    const {
-      register, handleSubmit, setValue, getValues, reset, control, formState: { errors }
+      register, handleSubmit, setValue, getValues, reset, setError, setFocus, control, formState: { errors }
    } = useForm({
       resolver: joiResolver(isEditMode ? updatePurchaseOrderValidationSchema : createPurchaseOrderValidationSchema),
       mode: "onBlur",
@@ -98,7 +99,12 @@ const PurchaseOrderForm = ({ mode }) => {
 
    // 1. API Queries & Initial Form Hydration
    const { data: purchaseOrder = {} } = usePurchaseOrderById(poId);
-   const { onSubmit, onError, createPurchaseOrderIsPending, updatePurchaseOrderIsPending } = useHandleSubmit({ poId, isEditMode });
+   const { onSubmit, onError, createPurchaseOrderIsPending, updatePurchaseOrderIsPending } = useHandleSubmit({
+      poId,
+      isEditMode,
+      setError,
+      setFocus
+   });
    useFormInit({ purchaseOrder, isEditMode, reset });
 
    // 2. Business Logic Hook: Party Selection & Symmetrical Multi-Branch Address Sync
@@ -258,7 +264,9 @@ const PurchaseOrderForm = ({ mode }) => {
                                     <Form.Label htmlFor="poNo">
                                        Customer PO No <span className="text-danger">*</span>
                                     </Form.Label>
-                                    <Form.Control.Feedback type="invalid">{errors.poNo?.message}</Form.Control.Feedback>
+                                    <Form.Control.Feedback type="invalid">
+                                       {errors.poNo?.message}
+                                    </Form.Control.Feedback>
                                  </Form.Floating>
                               </Col>
 
@@ -586,6 +594,7 @@ const PurchaseOrderForm = ({ mode }) => {
                                                    size="sm"
                                                    className="text-center font-monospace"
                                                    placeholder="e.g. 7308"
+                                                   {...selectOnFocusProps}
                                                    {...register(`items.${idx}.hsnSacCode`)}
                                                 />
                                              </td>
@@ -597,6 +606,7 @@ const PurchaseOrderForm = ({ mode }) => {
                                                    size="sm"
                                                    className="text-end font-monospace fw-bold"
                                                    isInvalid={!!errors.items?.[idx]?.qty}
+                                                   {...selectOnFocusProps}
                                                    {...register(`items.${idx}.qty`, {
                                                       onChange: () => handleQtyOrRateChange(idx)
                                                    })}
@@ -647,6 +657,7 @@ const PurchaseOrderForm = ({ mode }) => {
                                                    size="sm"
                                                    className="text-end font-monospace"
                                                    placeholder="0.00"
+                                                   {...selectOnFocusProps}
                                                    {...register(`items.${idx}.rate`, {
                                                       onChange: () => handleQtyOrRateChange(idx)
                                                    })}
@@ -787,6 +798,7 @@ const PurchaseOrderForm = ({ mode }) => {
                                              id="advancePercentage"
                                              placeholder="Advance %"
                                              className="font-monospace"
+                                             {...selectOnFocusProps}
                                              {...register("advancePercentage")}
                                           />
                                           <Form.Label htmlFor="advancePercentage">Advance Required (%)</Form.Label>

@@ -2,6 +2,7 @@ import React from 'react';
 import { Table, Button, Form, OverlayTrigger, Tooltip } from 'react-bootstrap';
 import { FaPlus, FaTrashAlt, FaInfoCircle } from 'react-icons/fa';
 import ProductAutocompleteInput from '../../products/components/ProductAutocompleteInput';
+import { selectOnFocusProps } from '../../../utilities/formHelpers';
 
 const ProformaItemsTable = ({
     items = [],
@@ -96,6 +97,7 @@ const ProformaItemsTable = ({
                                             onChange={(e) => onItemChange(idx, 'hsnSacCode', e.target.value)}
                                             disabled={disabled}
                                             className="font-size-12"
+                                            {...selectOnFocusProps}
                                         />
                                     </td>
 
@@ -111,6 +113,7 @@ const ProformaItemsTable = ({
                                             disabled={disabled}
                                             isInvalid={Boolean(rowError?.qty)}
                                             className="font-size-12 text-end"
+                                            {...selectOnFocusProps}
                                         />
                                     </td>
 
@@ -144,6 +147,7 @@ const ProformaItemsTable = ({
                                             disabled={disabled}
                                             isInvalid={Boolean(rowError?.rate)}
                                             className="font-size-12 text-end"
+                                            {...selectOnFocusProps}
                                         />
                                     </td>
 
@@ -159,6 +163,7 @@ const ProformaItemsTable = ({
                                             onChange={(e) => onItemChange(idx, 'discountPercent', e.target.value)}
                                             disabled={disabled}
                                             className="font-size-12 text-end"
+                                            {...selectOnFocusProps}
                                         />
                                     </td>
 

@@ -29,6 +29,7 @@ import {
 import { useCountryState } from '../../dashboard/hooks/api.hooks';
 import PartyAutocompleteInput from '../../invoice/components/PartyAutocompleteInput';
 import ProformaItemsTable from '../components/ProformaItemsTable';
+import { selectOnFocusProps } from '../../../utilities/formHelpers';
 import {
     findDbStateByGstCode,
     formatPlaceOfSupplyDisplay,
@@ -492,6 +493,7 @@ const ProformaForm = ({ mode = 'create' }) => {
                                         placeholder="Due in (Days)"
                                         isInvalid={Boolean(errors.dueDays)}
                                         disabled={isSubmitting}
+                                        {...selectOnFocusProps}
                                         {...register('dueDays', {
                                             onChange: (e) => {
                                                 const days = parseInt(e.target.value, 10);
@@ -979,6 +981,7 @@ const ProformaForm = ({ mode = 'create' }) => {
                                             value={watchedDiscountPercent ?? 0}
                                             onChange={(e) => handleDiscountPercentChange(e.target.value)}
                                             className="font-size-11 text-end p-1"
+                                            {...selectOnFocusProps}
                                         />
                                         <span className="input-group-text p-1 font-size-10">%</span>
                                     </div>
@@ -1033,6 +1036,7 @@ const ProformaForm = ({ mode = 'create' }) => {
                                         value={watchedOther ?? 0}
                                         onChange={(e) => handleOtherChange(e.target.value)}
                                         className="font-size-11 text-end p-1"
+                                        {...selectOnFocusProps}
                                     />
                                 </div>
                                 <span className="fw-semibold">
@@ -1066,6 +1070,7 @@ const ProformaForm = ({ mode = 'create' }) => {
                                     value={roundOff}
                                     onChange={(e) => handleRoundOffChange(e.target.value)}
                                     className="font-size-11 text-end p-1"
+                                    {...selectOnFocusProps}
                                 />
                             </div>
 
@@ -1127,6 +1132,7 @@ const ProformaForm = ({ mode = 'create' }) => {
                                         step="0.01"
                                         min="0"
                                         max={grandTotal}
+                                        {...selectOnFocusProps}
                                         {...register('advanceAmountRequested')}
                                         className="fw-bold font-size-13 text-end"
                                         placeholder="0.00"

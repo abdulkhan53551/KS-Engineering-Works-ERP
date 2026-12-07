@@ -88,7 +88,7 @@ export const usePurchaseOrderById = (id = 0) => {
 };
 
 // Create purchase order
-export const useCreatPurchaseOrder = () => {
+export const useCreatPurchaseOrder = ({ onDuplicateError } = {}) => {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
 
@@ -105,12 +105,19 @@ export const useCreatPurchaseOrder = () => {
                 queryClient.invalidateQueries({ queryKey: ['unmappedPurchaseOrder'] });
                 navigate(`/purchase/purchase-order/${id}/edit`, { replace: true });
             }
+        },
+        onError: (error) => {
+            const message = error?.response?.data?.message || error?.message || "Failed to create purchase order.";
+            if (error?.status === 409 || error?.response?.status === 409) {
+                onDuplicateError?.(message);
+            }
+            toast.error(message);
         }
     });
 };
 
 // Update purchase order
-export const useUpdatePurchaseOrder = (id) => {
+export const useUpdatePurchaseOrder = (id, { onDuplicateError } = {}) => {
     const queryClient = useQueryClient();
 
     return useMutation({
@@ -124,6 +131,13 @@ export const useUpdatePurchaseOrder = (id) => {
                 queryClient.invalidateQueries({ queryKey: ['purchaseOrderSummary'] });
                 queryClient.invalidateQueries({ queryKey: ['purchaseOrderById'] });
             }
+        },
+        onError: (error) => {
+            const message = error?.response?.data?.message || error?.message || "Failed to update purchase order.";
+            if (error?.status === 409 || error?.response?.status === 409) {
+                onDuplicateError?.(message);
+            }
+            toast.error(message);
         }
     });
 };

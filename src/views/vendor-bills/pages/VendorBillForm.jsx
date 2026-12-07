@@ -32,6 +32,7 @@ import PartyAutocompleteInput from '../../invoice/components/PartyAutocompleteIn
 import AttachmentManager from '../../../components/attachments/AttachmentManager';
 import { numberToIndianRupeesWords } from '../../../utilities/numberToWords';
 import useVendorBillForm, { GST_RATES } from '../hooks/useVendorBillForm';
+import { selectOnFocusProps } from '../../../utilities/formHelpers';
 
 /**
  * VendorBillForm Component
@@ -312,6 +313,7 @@ const VendorBillForm = ({ mode = 'create' }) => {
                                                     value={watchDueDays ?? 30}
                                                     onChange={(e) => handleDueDaysChange(e.target.value)}
                                                     className="no-spinners"
+                                                    {...selectOnFocusProps}
                                                 />
                                                 <Form.Label htmlFor="dueDays">
                                                     Credit Period (Due Days)
@@ -456,6 +458,7 @@ const VendorBillForm = ({ mode = 'create' }) => {
                                                         onChange={(e) => setTaxableAmount(e.target.value)}
                                                         onWheel={(e) => e.target.blur()}
                                                         className="font-monospace fw-bold no-spinners"
+                                                        {...selectOnFocusProps}
                                                     />
                                                     <Form.Label htmlFor="taxableAmount">
                                                         Taxable Amount (₹) <span className="text-danger">*</span>
@@ -554,6 +557,7 @@ const VendorBillForm = ({ mode = 'create' }) => {
                                                             onChange={(e) => setCgst(e.target.value)}
                                                             onWheel={(e) => e.target.blur()}
                                                             className="font-monospace no-spinners"
+                                                            {...selectOnFocusProps}
                                                         />
                                                         <Form.Label htmlFor="cgst">CGST Amount (₹)</Form.Label>
                                                     </Form.Floating>
@@ -570,6 +574,7 @@ const VendorBillForm = ({ mode = 'create' }) => {
                                                             onChange={(e) => setSgst(e.target.value)}
                                                             onWheel={(e) => e.target.blur()}
                                                             className="font-monospace no-spinners"
+                                                            {...selectOnFocusProps}
                                                         />
                                                         <Form.Label htmlFor="sgst">SGST Amount (₹)</Form.Label>
                                                     </Form.Floating>
@@ -588,6 +593,7 @@ const VendorBillForm = ({ mode = 'create' }) => {
                                                         onChange={(e) => setIgst(e.target.value)}
                                                         onWheel={(e) => e.target.blur()}
                                                         className="font-monospace no-spinners"
+                                                        {...selectOnFocusProps}
                                                     />
                                                     <Form.Label htmlFor="igst">IGST Amount (₹)</Form.Label>
                                                 </Form.Floating>
@@ -607,6 +613,7 @@ const VendorBillForm = ({ mode = 'create' }) => {
                                                     onChange={(e) => setOtherCharges(e.target.value)}
                                                     onWheel={(e) => e.target.blur()}
                                                     className="font-monospace no-spinners"
+                                                    {...selectOnFocusProps}
                                                 />
                                                 <Form.Label htmlFor="otherCharges">Other Charges / Freight (₹)</Form.Label>
                                             </Form.Floating>
@@ -624,6 +631,7 @@ const VendorBillForm = ({ mode = 'create' }) => {
                                                     onChange={(e) => setRoundOff(e.target.value)}
                                                     onWheel={(e) => e.target.blur()}
                                                     className="font-monospace no-spinners"
+                                                    {...selectOnFocusProps}
                                                 />
                                                 <Form.Label htmlFor="roundOff">Round Off (+/- ₹)</Form.Label>
                                             </Form.Floating>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Row, Col, Card, Form } from 'react-bootstrap';
 import { FaFileAlt, FaFileInvoice, FaTruck, FaShieldAlt, FaClock, FaCoins, FaCheck } from 'react-icons/fa';
+import { selectOnFocusProps } from '../../../utilities/formHelpers';
 
 const DefaultsSettingsTab = ({ settings, onChange, errors = {} }) => {
     const defaults = settings?.defaults || {};
@@ -232,6 +233,7 @@ const DefaultsSettingsTab = ({ settings, onChange, errors = {} }) => {
                                         className="custom-input w-100"
                                         value={invoiceDefaults.dueDays !== undefined && invoiceDefaults.dueDays !== null ? invoiceDefaults.dueDays : 0}
                                         isInvalid={Boolean(errors['defaults.invoice.dueDays'])}
+                                        {...selectOnFocusProps}
                                         onChange={(e) => handleInvoiceChange(
                                             'dueDays',
                                             e.target.value === '' ? '' : Number(e.target.value)

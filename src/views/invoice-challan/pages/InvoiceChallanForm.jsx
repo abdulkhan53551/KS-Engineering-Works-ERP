@@ -12,6 +12,7 @@ import useChallanPartySync from '../hooks/useChallanPartySync';
 import useChallanItems from '../hooks/useChallanItems';
 import { createInvoiceChallanValidationSchema, updateInvoiceChallanValidationSchema } from '../../../validation/invoiceChallan.validation';
 import SubmitButton from '../../../components/SubmitButton';
+import { selectOnFocusProps } from '../../../utilities/formHelpers';
 import { 
    FaRegCalendarAlt, 
    FaTruck, 
@@ -589,6 +590,7 @@ const InvoiceChallan = ({ mode }) => {
                                                    size="sm"
                                                    className="text-center font-monospace"
                                                    placeholder="e.g. 7308"
+                                                   {...selectOnFocusProps}
                                                    {...register(`items.${idx}.hsnSacCode`)}
                                                 />
                                              </td>
@@ -600,6 +602,7 @@ const InvoiceChallan = ({ mode }) => {
                                                    size="sm"
                                                    className="text-end font-monospace fw-bold"
                                                    isInvalid={!!errors.items?.[idx]?.qty}
+                                                   {...selectOnFocusProps}
                                                    {...register(`items.${idx}.qty`, {
                                                       onChange: () => handleQtyOrRateChange(idx)
                                                    })}
@@ -626,6 +629,7 @@ const InvoiceChallan = ({ mode }) => {
                                                    size="sm"
                                                    className="text-end font-monospace"
                                                    placeholder="0.00"
+                                                   {...selectOnFocusProps}
                                                    {...register(`items.${idx}.rate`, {
                                                       onChange: () => handleQtyOrRateChange(idx)
                                                    })}

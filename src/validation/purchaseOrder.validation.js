@@ -32,7 +32,7 @@ export const createPurchaseOrderValidationSchema = Joi.object({
     firmBranchId: Joi.number().integer().positive().allow(null).optional(),
     partyId: Joi.number().integer().positive().allow(null).optional(),
     partyBranchId: Joi.number().integer().positive().allow(null).optional(),
-    poNo: Joi.string().max(50).required().messages({
+    poNo: Joi.string().trim().min(1).max(50).required().messages({
         'string.empty': 'Purchase Order number is required',
         'any.required': 'Purchase Order number is required'
     }),
@@ -59,7 +59,9 @@ export const updatePurchaseOrderValidationSchema = Joi.object({
     firmBranchId: Joi.number().integer().positive().allow(null).optional(),
     partyId: Joi.number().integer().positive().allow(null).optional(),
     partyBranchId: Joi.number().integer().positive().allow(null).optional(),
-    poNo: Joi.string().max(50).optional(),
+    poNo: Joi.string().trim().min(1).max(50).optional().messages({
+        'string.empty': 'Purchase Order number is required'
+    }),
     poDate: Joi.date().optional(),
     customerName: Joi.string().max(255).optional(),
     billingAddress: Joi.string().allow('', null).optional(),

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Row, Col, Form } from 'react-bootstrap';
+import { selectOnFocusProps } from '../../../utilities/formHelpers';
 import {
     FaFileInvoice,
     FaFileAlt,
@@ -349,6 +350,7 @@ const NumberingSettingsTab = ({ settings, onChange, errors = {}, focusTarget = n
                                             className="custom-input w-100"
                                             value={activeCfg.startNumber !== undefined && activeCfg.startNumber !== null ? activeCfg.startNumber : 1}
                                             isInvalid={Boolean(startNumberError)}
+                                            {...selectOnFocusProps}
                                             onChange={(e) => handleFieldChange(
                                                 activeModule.key,
                                                 'startNumber',
