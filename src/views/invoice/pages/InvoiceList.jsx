@@ -74,7 +74,7 @@ const InvoiceList = () => {
     const { mutate: cancelInvoiceMutation, isPending: cancelIsPending } = useCancelInvoice();
     const { mutate: bulkDeleteInvoices } = useBulkDeleteInvoices();
     const { mutate: bulkRestoreInvoices } = useBulkRestoreInvoices();
-    const { mutate: downloadInvoice, downloadingInvoiceId } = useDownloadInvoice();
+    const { mutate: downloadInvoice, isInvoiceDownloading } = useDownloadInvoice();
 
     // Cancellation Modal State
     const [cancelModalInvoice, setCancelModalInvoice] = useState(null);
@@ -960,11 +960,11 @@ const InvoiceList = () => {
                                                                                 variant="light"
                                                                                 size="sm"
                                                                                 className="btn-action-primary-pdf d-flex align-items-center justify-content-center"
-                                                                                title="Download PDF"
-                                                                                disabled={downloadingInvoiceId === item.invoiceId}
+                                                                                title={isInvoiceDownloading(item.invoiceId) ? "Generating PDF..." : "Download PDF"}
+                                                                                disabled={isInvoiceDownloading(item.invoiceId)}
                                                                                 onClick={() => downloadInvoice({ invoiceId: item.invoiceId, invoiceNo: item.invoiceNo })}
                                                                             >
-                                                                                {downloadingInvoiceId === item.invoiceId ? (
+                                                                                {isInvoiceDownloading(item.invoiceId) ? (
                                                                                     <Spinner animation="border" size="sm" style={{ width: '12px', height: '12px' }} />
                                                                                 ) : (
                                                                                     <FaDownload size={11} className="text-secondary" />
@@ -1088,11 +1088,20 @@ const InvoiceList = () => {
 
                             <Dropdown.Item
                                 className="d-flex align-items-center gap-2"
-                                disabled={downloadingInvoiceId === item.invoiceId}
+                                disabled={isInvoiceDownloading(item.invoiceId)}
                                 onClick={() => downloadInvoice({ invoiceId: item.invoiceId, invoiceNo: item.invoiceNo })}
                             >
-                                <FaDownload size={12} className="text-muted" />
-                                <span>Download PDF</span>
+                                {isInvoiceDownloading(item.invoiceId) ? (
+                                    <>
+                                        <Spinner animation="border" size="sm" style={{ width: '12px', height: '12px' }} />
+                                        <span>Generating PDF...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <FaDownload size={12} className="text-muted" />
+                                        <span>Download PDF</span>
+                                    </>
+                                )}
                             </Dropdown.Item>
 
                             <Dropdown.Item

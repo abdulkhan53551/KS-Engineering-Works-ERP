@@ -22,7 +22,8 @@ import { useNavigate } from "react-router-dom";
 import { clearLoading } from "../../../store/uiModal.slice";
 import { useDispatch } from "react-redux";
 import { useUIManager } from "../../../contexts/UIManagerContext";
-import { useState } from "react";
+import { useDownloadManager } from "../../../contexts/DownloadManagerContext";
+import { useCallback } from "react";
 
 // Get invoice pagination
 export const useInvoicePagination = ({
@@ -512,63 +513,41 @@ export const useUnmappedEwayBillByInvoiceId = (id = 0, options = {}) => {
     });
 }
 
-// Download invoice
+// Download invoice with interactive floating progress dock
 export const useDownloadInvoice = () => {
-    const [downloadingInvoiceId, setDownloadingInvoiceId] = useState(null);
+    const { startDownload, activeKeys, isDownloadingKey } = useDownloadManager();
 
-    const mutation = useMutation({
-        mutationKey: ["downloadInvoice"],
-        mutationFn: downloadInvoice,
+    const mutate = useCallback((payload) => {
+        const invoiceId = (typeof payload === 'object' && payload !== null) ? (payload.invoiceId || payload.id) : payload;
+        const fallbackNo = (typeof payload === 'object' && payload !== null) ? payload.invoiceNo : null;
+        if (!invoiceId) return Promise.resolve(null);
 
-        onMutate: (payload) => {
-            const invoiceId = (typeof payload === 'object' && payload !== null) ? (payload.invoiceId || payload.id) : payload;
-            setDownloadingInvoiceId(invoiceId);
-        },
+        const safeNo = fallbackNo ? String(fallbackNo).replace(/[<>:"/\\|?*]/g, '_') : null;
+        const fileName = safeNo ? `Invoice_${safeNo}.pdf` : `Invoice_${invoiceId}.pdf`;
 
-        onSuccess: (response, payload) => {
-            const invoiceId = (typeof payload === 'object' && payload !== null) ? (payload.invoiceId || payload.id) : payload;
-            const fallbackNo = (typeof payload === 'object' && payload !== null) ? payload.invoiceNo : null;
-            const disposition = response.headers["content-disposition"];
+        return startDownload({
+            key: `invoice-${invoiceId}`,
+            fileName,
+            fetcher: ({ signal, onDownloadProgress }) =>
+                downloadInvoice(invoiceId, { signal, onDownloadProgress })
+        }).catch(() => null);
+    }, [startDownload]);
 
-            let fileName = fallbackNo ? `Invoice-${fallbackNo}.pdf` : `Invoice-${invoiceId}.pdf`;
+    const activeInvoiceKey = activeKeys.find((k) => k.startsWith('invoice-'));
+    const downloadingInvoiceId = activeInvoiceKey
+        ? Number(activeInvoiceKey.replace('invoice-', '')) || activeInvoiceKey.replace('invoice-', '')
+        : null;
 
-            if (disposition) {
-                const match = disposition.match(/filename="?([^"]+)"?/);
-                if (match?.[1]) {
-                    fileName = match[1];
-                }
-            }
-
-            const blobUrl = window.URL.createObjectURL(response.data);
-
-            const link = document.createElement("a");
-            link.href = blobUrl;
-            link.download = fileName;
-
-            document.body.appendChild(link);
-            link.click();
-
-            document.body.removeChild(link);
-            window.URL.revokeObjectURL(blobUrl);
-
-            toast.success("Invoice downloaded successfully.");
-        },
-
-        onSettled: () => {
-            setDownloadingInvoiceId(null);
-        },
-
-        onError: (error) => {
-            toast.error(
-                error?.message ||
-                "Failed to download invoice."
-            );
-        },
-    });
+    const isInvoiceDownloading = useCallback(
+        (invoiceId) => Boolean(invoiceId && isDownloadingKey(`invoice-${invoiceId}`)),
+        [isDownloadingKey]
+    );
 
     return {
-        ...mutation,
+        mutate,
+        mutateAsync: mutate,
         downloadingInvoiceId,
+        isInvoiceDownloading
     };
 };
 

@@ -226,13 +226,16 @@ export const getUnmappedEwayBillByInvoiceId = asyncHandler(async (id) => {
 })
 
 // Download invoice PDF
-export const downloadInvoice = asyncHandler(async (id) => {
+export const downloadInvoice = asyncHandler(async (id, { signal, onDownloadProgress } = {}) => {
     const invoiceId = (typeof id === 'object' && id !== null) ? (id.invoiceId || id.id) : id;
     try {
         const res = await api.request({
             url: `/invoice/${invoiceId}/pdf`,
             method: requestMethod.GET,
             responseType: "blob",
+            timeout: 60000,
+            signal,
+            onDownloadProgress,
         });
 
         return {
@@ -241,8 +244,12 @@ export const downloadInvoice = asyncHandler(async (id) => {
         };
     } catch (error) {
         if (error.response?.data instanceof Blob) {
-            const text = await error.response.data.text();
-            error.response.data = JSON.parse(text);
+            try {
+                const text = await error.response.data.text();
+                error.response.data = JSON.parse(text);
+            } catch {
+                // Keep original error if response body is not valid JSON
+            }
         }
 
         throw error;
