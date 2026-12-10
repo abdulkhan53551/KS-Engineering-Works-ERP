@@ -23,8 +23,12 @@ import {
 import moment from 'moment';
 import PaymentStatusBadge from '../components/PaymentStatusBadge';
 import useVendorPaymentDetail from '../hooks/useVendorPaymentDetail';
+import { usePermission } from '../../../hooks/usePermission';
 
 const VendorPaymentDetail = () => {
+    const { can } = usePermission();
+    const canUpdate = can('payments', 'update');
+    const canPrint = can('payments', 'print');
     const {
         id,
         payment,
@@ -130,24 +134,26 @@ const VendorPaymentDetail = () => {
 
                             {/* Top Actions: Clear icon-to-label spacing with marginRight: 0.5rem */}
                             <div className="d-flex align-items-center gap-2">
-                                <Button
-                                    variant="outline-primary"
-                                    size="sm"
-                                    className="d-flex align-items-center shadow-sm"
-                                    style={{
-                                        fontSize: '0.84rem',
-                                        fontWeight: 600,
-                                        padding: '0.42rem 0.95rem',
-                                        borderRadius: '6px'
-                                    }}
-                                    onClick={handleDownloadPdf}
-                                    title="Download printable PDF voucher"
-                                >
-                                    <FaFilePdf size={13} style={{ marginRight: '0.5rem' }} />
-                                    <span>Download PDF</span>
-                                </Button>
+                                {canPrint && (
+                                    <Button
+                                        variant="outline-primary"
+                                        size="sm"
+                                        className="d-flex align-items-center shadow-sm"
+                                        style={{
+                                            fontSize: '0.84rem',
+                                            fontWeight: 600,
+                                            padding: '0.42rem 0.95rem',
+                                            borderRadius: '6px'
+                                        }}
+                                        onClick={handleDownloadPdf}
+                                        title="Download printable PDF voucher"
+                                    >
+                                        <FaFilePdf size={13} style={{ marginRight: '0.5rem' }} />
+                                        <span>Download PDF</span>
+                                    </Button>
+                                )}
 
-                                {!isCancelled && (
+                                {!isCancelled && canUpdate && (
                                     <Button
                                         variant="outline-danger"
                                         size="sm"

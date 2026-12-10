@@ -29,8 +29,13 @@ import BulkActionBar from '../../../components/trash/BulkActionBar';
 import moment from 'moment';
 import { useListPagination, useRowSelection } from '../../../hooks/useListManager';
 import useTrashActions from '../../../hooks/useTrashActions';
+import { usePermission } from '../../../hooks/usePermission';
 
 const EwayBillList = () => {
+   const { can } = usePermission();
+   const canCreate = can('eway-bills', 'create');
+   const canUpdate = can('eway-bills', 'update');
+   const canDelete = can('eway-bills', 'delete');
    // Trash Action Helpers
    const {
       confirmSoftDelete,
@@ -179,9 +184,9 @@ const EwayBillList = () => {
                            </Badge>
                         )}
                      </div>
-                     <TrashTabFilter isTrash={isTrash} onTabChange={handleTabChange} />
+                     {canDelete && <TrashTabFilter isTrash={isTrash} onTabChange={handleTabChange} />}
                      <div>
-                        {!isTrash && (
+                        {!isTrash && canCreate && (
                            <Link to="/sales/eway-bill/create">
                               <Button type="button" variant="primary">
                                  Add E-Way Bill
@@ -191,23 +196,25 @@ const EwayBillList = () => {
                      </div>
                   </Card.Header>
 
-                  <BulkActionBar
-                     selectedCount={selectedCount}
-                     isTrash={isTrash}
-                     onBulkDelete={() => confirmBulkSoftDelete(selectedCount, () => {
-                        bulkDeleteEwayBills({ ids: selectedIds, isPermanentDelete: false });
-                        handleDeselectAll();
-                     })}
-                     onBulkRestore={() => confirmBulkRestore(selectedCount, () => {
-                        bulkRestoreEwayBills({ ids: selectedIds });
-                        handleDeselectAll();
-                     })}
-                     onBulkPermanentDelete={() => confirmBulkPermanentDelete(selectedCount, () => {
-                        bulkDeleteEwayBills({ ids: selectedIds, isPermanentDelete: true });
-                        handleDeselectAll();
-                     })}
-                     onDeselectAll={handleDeselectAll}
-                  />
+                  {canDelete && (
+                     <BulkActionBar
+                        selectedCount={selectedCount}
+                        isTrash={isTrash}
+                        onBulkDelete={() => confirmBulkSoftDelete(selectedCount, () => {
+                           bulkDeleteEwayBills({ ids: selectedIds, isPermanentDelete: false });
+                           handleDeselectAll();
+                        })}
+                        onBulkRestore={() => confirmBulkRestore(selectedCount, () => {
+                           bulkRestoreEwayBills({ ids: selectedIds });
+                           handleDeselectAll();
+                        })}
+                        onBulkPermanentDelete={() => confirmBulkPermanentDelete(selectedCount, () => {
+                           bulkDeleteEwayBills({ ids: selectedIds, isPermanentDelete: true });
+                           handleDeselectAll();
+                        })}
+                        onDeselectAll={handleDeselectAll}
+                     />
+                  )}
 
                   <Card.Body className="px-0">
                      {/* Controls & Filter Bar with Integrated Search & Refresh */}
@@ -407,21 +414,25 @@ const EwayBillList = () => {
                                           <div className="flex align-items-center list-user-action">
                                              {!isTrash ? (
                                                 <>
-                                                   <Link className="me-2" to={`/sales/eway-bill/${item.ewayBillId}/edit`}>
-                                                      <Button variant="outline-success" size='sm' title="Edit">
-                                                         <FaPen />
+                                                   {canUpdate && (
+                                                      <Link className="me-2" to={`/sales/eway-bill/${item.ewayBillId}/edit`}>
+                                                         <Button variant="outline-success" size='sm' title="Edit">
+                                                            <FaPen />
+                                                         </Button>
+                                                      </Link>
+                                                   )}
+                                                   {canDelete && (
+                                                      <Button
+                                                         variant="outline-danger"
+                                                         size='sm'
+                                                         title="Move to Bin"
+                                                         onClick={() => confirmSoftDelete(`E-Way Bill "${item.ewayBillNo}"`, () => deleteEwayBill({ id: item.ewayBillId, isPermanentDelete: false }))}
+                                                      >
+                                                         <FaTrash />
                                                       </Button>
-                                                   </Link>
-                                                   <Button
-                                                      variant="outline-danger"
-                                                      size='sm'
-                                                      title="Move to Bin"
-                                                      onClick={() => confirmSoftDelete(`E-Way Bill "${item.ewayBillNo}"`, () => deleteEwayBill({ id: item.ewayBillId, isPermanentDelete: false }))}
-                                                   >
-                                                      <FaTrash />
-                                                   </Button>
+                                                   )}
                                                 </>
-                                             ) : (
+                                             ) : canDelete ? (
                                                 <>
                                                    <Button
                                                       variant="outline-success"
@@ -441,7 +452,7 @@ const EwayBillList = () => {
                                                       <FaExclamationTriangle />
                                                    </Button>
                                                 </>
-                                             )}
+                                             ) : null}
                                           </div>
                                        </td>
                                     </tr>

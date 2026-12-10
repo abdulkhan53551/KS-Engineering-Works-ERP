@@ -53,7 +53,9 @@ export default function ProtectedRoute({ allowedRoles, module: moduleName, actio
 
         // 2. Granular Module + Action permission check if specified
         if (moduleName) {
-            if (!can(moduleName, action)) {
+            const requiredActions = Array.isArray(action) ? action : [action];
+            const hasRequiredAction = requiredActions.some((act) => can(moduleName, act));
+            if (!hasRequiredAction) {
                 return <Navigate to="/unauthorized" replace />;
             }
         }

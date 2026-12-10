@@ -5,9 +5,12 @@ import { useActiveFirmSettings, useUpdateSettings } from '../hooks/useSettings';
 import { validateFirmSettings } from '../../../validation/settings.validation';
 import NumberingSettingsTab from '../components/NumberingSettingsTab';
 import DefaultsSettingsTab from '../components/DefaultsSettingsTab';
+import { usePermission } from '../../../hooks/usePermission';
 import './settings.scss';
 
 const SettingsPage = () => {
+    const { can } = usePermission();
+    const canUpdateSettings = can('firms', 'update');
     const { firmId, firmSettings: serverSettings, isLoading, isError, error, refetch } = useActiveFirmSettings();
     const updateMutation = useUpdateSettings();
 
@@ -127,47 +130,49 @@ const SettingsPage = () => {
                         </div>
                     </div>
 
-                    <div className="d-flex align-items-center gap-2.5">
-                        {hasUnsavedChanges && (
-                            <>
-                                <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1.5 d-flex align-items-center gap-1.5" style={{ fontSize: '0.75rem' }}>
-                                    <FaExclamationCircle /> Unsaved changes
-                                </span>
-                                <Button
-                                    variant="outline-secondary"
-                                    size="sm"
-                                    className="d-flex align-items-center gap-1.5 px-3 py-2 rounded-2"
-                                    onClick={handleReset}
-                                    disabled={updateMutation.isPending}
-                                >
-                                    <FaUndo /> Discard
-                                </Button>
-                            </>
-                        )}
-                        <Button
-                            variant="primary"
-                            size="sm"
-                            className="d-flex align-items-center gap-2 px-3.5 py-2 fw-semibold shadow-sm rounded-2"
-                            onClick={handleSave}
-                            disabled={updateMutation.isPending || !hasUnsavedChanges}
-                            style={{
-                                background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                                border: 'none'
-                            }}
-                        >
-                            {updateMutation.isPending ? (
+                    {canUpdateSettings && (
+                        <div className="d-flex align-items-center gap-2.5">
+                            {hasUnsavedChanges && (
                                 <>
-                                    <Spinner animation="border" size="sm" />
-                                    <span>Saving...</span>
-                                </>
-                            ) : (
-                                <>
-                                    <FaSave />
-                                    <span>Save Settings</span>
+                                    <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1.5 d-flex align-items-center gap-1.5" style={{ fontSize: '0.75rem' }}>
+                                        <FaExclamationCircle /> Unsaved changes
+                                    </span>
+                                    <Button
+                                        variant="outline-secondary"
+                                        size="sm"
+                                        className="d-flex align-items-center gap-1.5 px-3 py-2 rounded-2"
+                                        onClick={handleReset}
+                                        disabled={updateMutation.isPending}
+                                    >
+                                        <FaUndo /> Discard
+                                    </Button>
                                 </>
                             )}
-                        </Button>
-                    </div>
+                            <Button
+                                variant="primary"
+                                size="sm"
+                                className="d-flex align-items-center gap-2 px-3.5 py-2 fw-semibold shadow-sm rounded-2"
+                                onClick={handleSave}
+                                disabled={updateMutation.isPending || !hasUnsavedChanges}
+                                style={{
+                                    background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+                                    border: 'none'
+                                }}
+                            >
+                                {updateMutation.isPending ? (
+                                    <>
+                                        <Spinner animation="border" size="sm" />
+                                        <span>Saving...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <FaSave />
+                                        <span>Save Settings</span>
+                                    </>
+                                )}
+                            </Button>
+                        </div>
+                    )}
                 </div>
 
                 {/* Modern Segmented Navigation Tabs */}

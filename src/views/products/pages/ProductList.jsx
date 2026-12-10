@@ -39,6 +39,7 @@ import BulkActionBar from '../../../components/trash/BulkActionBar';
 import ProductDetailsDrawer from '../components/ProductDetailsDrawer';
 import { useListPagination, useRowSelection } from '../../../hooks/useListManager';
 import useTrashActions from '../../../hooks/useTrashActions';
+import { usePermission } from '../../../hooks/usePermission';
 import defaultProductImage from '../../../assets/images/shapes/01.png';
 import { toast } from 'react-toastify';
 import moment from 'moment';
@@ -102,6 +103,10 @@ const getItemTypeBadge = (type) => {
 
 const ProductList = () => {
     const navigate = useNavigate();
+    const { can } = usePermission();
+    const canCreate = can('products', 'create');
+    const canUpdate = can('products', 'update');
+    const canDelete = can('products', 'delete');
 
     // 1. Trash Actions Hook
     const {
@@ -344,7 +349,7 @@ const ProductList = () => {
                             <FaSyncAlt className={isFetching ? 'fa-spin' : ''} size={12} />
                         </Button>
 
-                        {!isTrash && (
+                        {!isTrash && canCreate && (
                             <Link to="/masters/products/create">
                                 <Button variant="primary" size="sm" className="d-flex align-items-center gap-2 px-3 fw-medium">
                                     <FaPlus size={11} />
@@ -360,14 +365,16 @@ const ProductList = () => {
                     <div className="p-3 border-bottom bg-light bg-opacity-50">
                         <Row className="g-2 align-items-center">
                             {/* Active vs Trash Tab */}
-                            <Col lg={4} md={5}>
-                                <TrashTabFilter
-                                    isTrash={isTrash}
-                                    onTabChange={handleTabChange}
-                                    activeLabel="Active Catalog"
-                                    trashLabel="Recycle Bin"
-                                />
-                            </Col>
+                            {canDelete && (
+                                <Col lg={4} md={5}>
+                                    <TrashTabFilter
+                                        isTrash={isTrash}
+                                        onTabChange={handleTabChange}
+                                        activeLabel="Active Catalog"
+                                        trashLabel="Recycle Bin"
+                                    />
+                                </Col>
+                            )}
 
                             {/* Search Input */}
                             <Col lg={5} md={4}>
@@ -456,14 +463,16 @@ const ProductList = () => {
                     </div>
 
                     {/* Bulk Action Bar */}
-                    <BulkActionBar
-                        selectedCount={selectedCount}
-                        isTrash={isTrash}
-                        onBulkRestore={handleBulkRestore}
-                        onBulkDelete={handleBulkDelete}
-                        onDeselectAll={handleDeselectAll}
-                        isActionPending={isActionPending}
-                    />
+                    {canDelete && (
+                        <BulkActionBar
+                            selectedCount={selectedCount}
+                            isTrash={isTrash}
+                            onBulkRestore={handleBulkRestore}
+                            onBulkDelete={handleBulkDelete}
+                            onDeselectAll={handleDeselectAll}
+                            isActionPending={isActionPending}
+                        />
+                    )}
 
                     {/* Table */}
                     {isLoading ? (
@@ -485,7 +494,7 @@ const ProductList = () => {
                                 <Button variant="outline-primary" size="sm" onClick={handleClearAllFilters}>
                                     Clear Filters
                                 </Button>
-                            ) : !isTrash ? (
+                            ) : !isTrash && canCreate ? (
                                 <Link to="/masters/products/create">
                                     <Button variant="primary" size="sm">
                                         <FaPlus className="me-1" size={11} />
@@ -767,31 +776,35 @@ const ProductList = () => {
                                                                     </Button>
                                                                 </OverlayTrigger>
 
-                                                                <OverlayTrigger placement="top" overlay={<Tooltip>Edit Product</Tooltip>}>
-                                                                    <Link to={`/masters/products/${p.id}/edit`}>
+                                                                {canUpdate && (
+                                                                    <OverlayTrigger placement="top" overlay={<Tooltip>Edit Product</Tooltip>}>
+                                                                        <Link to={`/masters/products/${p.id}/edit`}>
+                                                                            <Button
+                                                                                variant="outline-success"
+                                                                                size="sm"
+                                                                                className="p-1 px-2 d-inline-flex align-items-center justify-content-center"
+                                                                            >
+                                                                                <FaPen size={10} />
+                                                                            </Button>
+                                                                        </Link>
+                                                                    </OverlayTrigger>
+                                                                )}
+
+                                                                {canDelete && (
+                                                                    <OverlayTrigger placement="top" overlay={<Tooltip>Move to Bin</Tooltip>}>
                                                                         <Button
-                                                                            variant="outline-success"
+                                                                            variant="outline-danger"
                                                                             size="sm"
                                                                             className="p-1 px-2 d-inline-flex align-items-center justify-content-center"
+                                                                            disabled={isDeleting}
+                                                                            onClick={() => confirmSoftDelete(p.name || p.itemCode || `Product #${p.id}`, () => deleteProductMutate({ id: p.id, isPermanentDelete: false }))}
                                                                         >
-                                                                            <FaPen size={10} />
+                                                                            <FaTrash size={10} />
                                                                         </Button>
-                                                                    </Link>
-                                                                </OverlayTrigger>
-
-                                                                <OverlayTrigger placement="top" overlay={<Tooltip>Move to Bin</Tooltip>}>
-                                                                    <Button
-                                                                        variant="outline-danger"
-                                                                        size="sm"
-                                                                        className="p-1 px-2 d-inline-flex align-items-center justify-content-center"
-                                                                        disabled={isDeleting}
-                                                                        onClick={() => confirmSoftDelete(p.name || p.itemCode || `Product #${p.id}`, () => deleteProductMutate({ id: p.id, isPermanentDelete: false }))}
-                                                                    >
-                                                                        <FaTrash size={10} />
-                                                                    </Button>
-                                                                </OverlayTrigger>
+                                                                    </OverlayTrigger>
+                                                                )}
                                                             </>
-                                                        ) : (
+                                                        ) : canDelete ? (
                                                             <>
                                                                 <OverlayTrigger placement="top" overlay={<Tooltip>Restore Product</Tooltip>}>
                                                                     <Button
@@ -815,7 +828,7 @@ const ProductList = () => {
                                                                     </Button>
                                                                 </OverlayTrigger>
                                                             </>
-                                                        )}
+                                                        ) : null}
                                                     </div>
                                                 </td>
                                             </tr>

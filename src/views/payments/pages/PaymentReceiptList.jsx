@@ -21,6 +21,7 @@ import { useRowSelection } from '../../../hooks/useListManager';
 import { useTrashActions } from '../../../hooks/useTrashActions';
 import TrashTabFilter from '../../../components/trash/TrashTabFilter';
 import BulkActionBar from '../../../components/trash/BulkActionBar';
+import { usePermission } from '../../../hooks/usePermission';
 import {
     FaPlus,
     FaSearch,
@@ -53,6 +54,11 @@ import './payment-receipt-form.scss';
  */
 const PaymentReceiptList = () => {
     const navigate = useNavigate();
+    const { can } = usePermission();
+    const canCreate = can('payments', 'create');
+    const canUpdate = can('payments', 'update');
+    const canDelete = can('payments', 'delete');
+    const canPrint = can('payments', 'print');
 
     // Tenant / Firm Context
     const { activeFirm } = useSelector((state) => state.firmReducer || {});
@@ -232,13 +238,15 @@ const PaymentReceiptList = () => {
                         </div>
 
                         <div className="d-flex align-items-center gap-2">
-                            <TrashTabFilter
-                                isTrash={isTrash}
-                                onTabChange={handleTabChange}
-                                activeCount={meta?.activeCount}
-                                trashCount={meta?.trashCount}
-                            />
-                            {!isTrash && (
+                            {canDelete && (
+                                <TrashTabFilter
+                                    isTrash={isTrash}
+                                    onTabChange={handleTabChange}
+                                    activeCount={meta?.activeCount}
+                                    trashCount={meta?.trashCount}
+                                />
+                            )}
+                            {!isTrash && canCreate && (
                                 <Link
                                     to="/payments/receipts/create"
                                     className="btn btn-primary btn-sm px-3.5 py-1.5 d-flex align-items-center shadow-sm"
@@ -451,26 +459,28 @@ const PaymentReceiptList = () => {
                 </div>
 
                 {/* Bulk Actions Floating Bar */}
-                <div className="px-3">
-                    <BulkActionBar
-                        selectedCount={selectedCount}
-                        isTrash={isTrash}
-                        onBulkDelete={() => confirmBulkSoftDelete(selectedCount, () => {
-                            bulkDeleteMutation.mutate({ ids: selectedIds, isPermanentDelete: false });
-                            handleDeselectAll();
-                        })}
-                        onBulkRestore={() => confirmBulkRestore(selectedCount, () => {
-                            bulkRestoreMutation.mutate({ ids: selectedIds });
-                            handleDeselectAll();
-                        })}
-                        onBulkPermanentDelete={() => confirmBulkPermanentDelete(selectedCount, () => {
-                            bulkDeleteMutation.mutate({ ids: selectedIds, isPermanentDelete: true });
-                            handleDeselectAll();
-                        })}
-                        onClearSelection={handleDeselectAll}
-                        isLoading={bulkDeleteMutation.isPending || bulkRestoreMutation.isPending}
-                    />
-                </div>
+                {canDelete && (
+                    <div className="px-3">
+                        <BulkActionBar
+                            selectedCount={selectedCount}
+                            isTrash={isTrash}
+                            onBulkDelete={() => confirmBulkSoftDelete(selectedCount, () => {
+                                bulkDeleteMutation.mutate({ ids: selectedIds, isPermanentDelete: false });
+                                handleDeselectAll();
+                            })}
+                            onBulkRestore={() => confirmBulkRestore(selectedCount, () => {
+                                bulkRestoreMutation.mutate({ ids: selectedIds });
+                                handleDeselectAll();
+                            })}
+                            onBulkPermanentDelete={() => confirmBulkPermanentDelete(selectedCount, () => {
+                                bulkDeleteMutation.mutate({ ids: selectedIds, isPermanentDelete: true });
+                                handleDeselectAll();
+                            })}
+                            onClearSelection={handleDeselectAll}
+                            isLoading={bulkDeleteMutation.isPending || bulkRestoreMutation.isPending}
+                        />
+                    </div>
+                )}
 
                 <div className="table-responsive">
                     <Table hover className="align-middle mb-0 text-nowrap" style={{ fontSize: '0.84rem' }}>
@@ -655,7 +665,7 @@ const PaymentReceiptList = () => {
                                                     {!isTrash ? (
                                                         <>
                                                             {/* Apply Advance Action (if unallocated funds exist) */}
-                                                            {advance > 0 && !isCancelled && (
+                                                            {advance > 0 && !isCancelled && (canCreate || canUpdate) && (
                                                                 <OverlayTrigger overlay={<Tooltip>Apply Advance to Invoices</Tooltip>}>
                                                                     <Button
                                                                         variant="outline-success"
@@ -671,26 +681,28 @@ const PaymentReceiptList = () => {
                                                             )}
 
                                                             {/* Download PDF */}
-                                                            <OverlayTrigger overlay={<Tooltip>Download PDF Voucher</Tooltip>}>
-                                                                <Button
-                                                                    variant="outline-primary"
-                                                                    size="sm"
-                                                                    disabled={downloadingPdfId === item.id}
-                                                                    className="d-inline-flex align-items-center justify-content-center"
-                                                                    style={{ width: '30px', height: '30px', borderRadius: '7px', padding: 0 }}
-                                                                    onClick={() => handleDownloadPdf(item.id, paymentNo)}
-                                                                    title="Download PDF"
-                                                                >
-                                                                    {downloadingPdfId === item.id ? (
-                                                                        <Spinner as="span" animation="border" size="sm" style={{ width: '0.75rem', height: '0.75rem' }} />
-                                                                    ) : (
-                                                                        <FaFileDownload size={12} />
-                                                                    )}
-                                                                </Button>
-                                                            </OverlayTrigger>
+                                                            {canPrint && (
+                                                                <OverlayTrigger overlay={<Tooltip>Download PDF Voucher</Tooltip>}>
+                                                                    <Button
+                                                                        variant="outline-primary"
+                                                                        size="sm"
+                                                                        disabled={downloadingPdfId === item.id}
+                                                                        className="d-inline-flex align-items-center justify-content-center"
+                                                                        style={{ width: '30px', height: '30px', borderRadius: '7px', padding: 0 }}
+                                                                        onClick={() => handleDownloadPdf(item.id, paymentNo)}
+                                                                        title="Download PDF"
+                                                                    >
+                                                                        {downloadingPdfId === item.id ? (
+                                                                            <Spinner as="span" animation="border" size="sm" style={{ width: '0.75rem', height: '0.75rem' }} />
+                                                                        ) : (
+                                                                            <FaFileDownload size={12} />
+                                                                        )}
+                                                                    </Button>
+                                                                </OverlayTrigger>
+                                                            )}
 
                                                             {/* Edit Metadata (Date, Bank, UTR, Note) */}
-                                                            {!isCancelled && (
+                                                            {!isCancelled && canUpdate && (
                                                                 <OverlayTrigger overlay={<Tooltip>Edit Details (Date, Bank, Ref, Notes)</Tooltip>}>
                                                                     <Button
                                                                         variant="outline-secondary"
@@ -706,7 +718,7 @@ const PaymentReceiptList = () => {
                                                             )}
 
                                                             {/* Cancel Action (only for active receipts) */}
-                                                            {!isCancelled && (
+                                                            {!isCancelled && canUpdate && (
                                                                 <OverlayTrigger overlay={<Tooltip>Cancel & Rollback Invoices</Tooltip>}>
                                                                     <Button
                                                                         variant="outline-warning"
@@ -722,20 +734,22 @@ const PaymentReceiptList = () => {
                                                             )}
 
                                                             {/* Move to Recycle Bin (Trash) */}
-                                                            <OverlayTrigger overlay={<Tooltip>Move to Recycle Bin</Tooltip>}>
-                                                                <Button
-                                                                    variant="outline-danger"
-                                                                    size="sm"
-                                                                    className="d-inline-flex align-items-center justify-content-center"
-                                                                    style={{ width: '30px', height: '30px', borderRadius: '7px', padding: 0 }}
-                                                                    onClick={() => confirmSoftDelete(paymentNo, () => deletePaymentMutation.mutate({ id: item.id, isPermanentDelete: false }))}
-                                                                    title="Move to Trash"
-                                                                >
-                                                                    <FaTrash size={11} />
-                                                                </Button>
-                                                            </OverlayTrigger>
+                                                            {canDelete && (
+                                                                <OverlayTrigger overlay={<Tooltip>Move to Recycle Bin</Tooltip>}>
+                                                                    <Button
+                                                                        variant="outline-danger"
+                                                                        size="sm"
+                                                                        className="d-inline-flex align-items-center justify-content-center"
+                                                                        style={{ width: '30px', height: '30px', borderRadius: '7px', padding: 0 }}
+                                                                        onClick={() => confirmSoftDelete(paymentNo, () => deletePaymentMutation.mutate({ id: item.id, isPermanentDelete: false }))}
+                                                                        title="Move to Trash"
+                                                                    >
+                                                                        <FaTrash size={11} />
+                                                                    </Button>
+                                                                </OverlayTrigger>
+                                                            )}
                                                         </>
-                                                    ) : (
+                                                    ) : canDelete ? (
                                                         <>
                                                             {/* Restore from Recycle Bin */}
                                                             <OverlayTrigger overlay={<Tooltip>Restore from Recycle Bin</Tooltip>}>
@@ -765,7 +779,7 @@ const PaymentReceiptList = () => {
                                                                 </Button>
                                                             </OverlayTrigger>
                                                         </>
-                                                    )}
+                                                    ) : null}
                                                 </div>
                                             </td>
                                         </tr>

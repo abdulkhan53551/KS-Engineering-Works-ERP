@@ -56,6 +56,12 @@ import SalarySlipView from '../views/employee/payroll/pages/SalarySlipView';
 import AdvanceList from '../views/employee/advances/pages/AdvanceList';
 
 
+const guardRoute = (moduleName, action, element) => (
+    <ProtectedRoute module={moduleName} action={action}>
+        {element}
+    </ProtectedRoute>
+);
+
 export const DefaultRouter = [
     {
         element: <ProtectedRoute />,
@@ -68,80 +74,80 @@ export const DefaultRouter = [
 
                     /* Organization */
                     // Settings Route
-                    { path: 'settings', element: <SettingsPage /> },
+                    { path: 'settings', element: guardRoute('firms', ['read', 'update'], <SettingsPage />) },
 
                     // Firm Routes
-                    { path: 'firms', element: <FirmList /> },
-                    { path: 'firms/create', element: <FirmForm mode="create" /> },
-                    { path: 'firms/:id/edit', element: <FirmForm mode="edit" /> },
+                    { path: 'firms', element: guardRoute('firms', 'read', <FirmList />) },
+                    { path: 'firms/create', element: guardRoute('firms', 'create', <FirmForm mode="create" />) },
+                    { path: 'firms/:id/edit', element: guardRoute('firms', 'update', <FirmForm mode="edit" />) },
 
                     // Party Routes
-                    { path: 'parties', element: <PartyList /> },
-                    { path: 'parties/create', element: <PartyForm mode="create" /> },
-                    { path: 'parties/:id/edit', element: <PartyForm mode="edit" /> },
-                    { path: 'parties/:id/ledger', element: <PartyLedgerPage /> },
-                    { path: 'parties/party-roles', element: <PartyRoleList /> },
-                    { path: 'organization/party-roles', element: <PartyRoleList /> },
+                    { path: 'parties', element: guardRoute('parties', 'read', <PartyList />) },
+                    { path: 'parties/create', element: guardRoute('parties', 'create', <PartyForm mode="create" />) },
+                    { path: 'parties/:id/edit', element: guardRoute('parties', 'update', <PartyForm mode="edit" />) },
+                    { path: 'parties/:id/ledger', element: guardRoute('parties', 'read', <PartyLedgerPage />) },
+                    { path: 'parties/party-roles', element: guardRoute('parties', 'read', <PartyRoleList />) },
+                    { path: 'organization/party-roles', element: guardRoute('parties', 'read', <PartyRoleList />) },
 
                     /* Masters */
-                    { path: 'masters/products', element: <ProductList /> },
-                    { path: 'masters/products/create', element: <ProductForm mode="create" /> },
-                    { path: 'masters/products/:id/edit', element: <ProductForm mode="edit" /> },
-                    { path: 'masters/products/:id', element: <ProductView /> },
-                    { path: 'masters/contact-roles', element: <ContactRoleList /> },
+                    { path: 'masters/products', element: guardRoute('products', 'read', <ProductList />) },
+                    { path: 'masters/products/create', element: guardRoute('products', 'create', <ProductForm mode="create" />) },
+                    { path: 'masters/products/:id/edit', element: guardRoute('products', 'update', <ProductForm mode="edit" />) },
+                    { path: 'masters/products/:id', element: guardRoute('products', 'read', <ProductView />) },
+                    { path: 'masters/contact-roles', element: guardRoute('masters', 'read', <ContactRoleList />) },
 
                     /* Sales */
                     // Quotation Routes
-                    { path: 'sales/quotation', element: <QuotationList /> },
-                    { path: 'sales/quotation/create', element: <QuotationForm mode="create" /> },
-                    { path: 'sales/quotation/:id/edit', element: <QuotationForm mode="edit" /> },
-                    { path: 'sales/quotation/:id/duplicate', element: <QuotationForm mode="duplicate" /> },
+                    { path: 'sales/quotation', element: guardRoute('quotations', 'read', <QuotationList />) },
+                    { path: 'sales/quotation/create', element: guardRoute('quotations', 'create', <QuotationForm mode="create" />) },
+                    { path: 'sales/quotation/:id/edit', element: guardRoute('quotations', 'update', <QuotationForm mode="edit" />) },
+                    { path: 'sales/quotation/:id/duplicate', element: guardRoute('quotations', 'create', <QuotationForm mode="duplicate" />) },
 
                     // Proforma Invoice Routes
-                    { path: 'sales/proforma-invoice', element: <ProformaList /> },
-                    { path: 'sales/proforma-invoice/create', element: <ProformaForm mode="create" /> },
-                    { path: 'sales/proforma-invoice/:id/edit', element: <ProformaForm mode="edit" /> },
-                    { path: 'sales/proforma-invoice/:id/duplicate', element: <ProformaForm mode="duplicate" /> },
+                    { path: 'sales/proforma-invoice', element: guardRoute('proforma-invoices', 'read', <ProformaList />) },
+                    { path: 'sales/proforma-invoice/create', element: guardRoute('proforma-invoices', 'create', <ProformaForm mode="create" />) },
+                    { path: 'sales/proforma-invoice/:id/edit', element: guardRoute('proforma-invoices', 'update', <ProformaForm mode="edit" />) },
+                    { path: 'sales/proforma-invoice/:id/duplicate', element: guardRoute('proforma-invoices', 'create', <ProformaForm mode="duplicate" />) },
 
                     // Invoice Routes
-                    { path: 'sales/invoice', element: <InvoiceList /> },
-                    { path: 'sales/invoice/create', element: <InvoiceForm mode="create" /> },
-                    { path: 'sales/invoice/:id/edit', element: <InvoiceForm mode="edit" /> },
-                    { path: 'sales/invoice/:id/duplicate', element: <InvoiceForm mode="duplicate" /> },
+                    { path: 'sales/invoice', element: guardRoute('invoices', 'read', <InvoiceList />) },
+                    { path: 'sales/invoice/create', element: guardRoute('invoices', 'create', <InvoiceForm mode="create" />) },
+                    { path: 'sales/invoice/:id/edit', element: guardRoute('invoices', 'update', <InvoiceForm mode="edit" />) },
+                    { path: 'sales/invoice/:id/duplicate', element: guardRoute('invoices', 'create', <InvoiceForm mode="duplicate" />) },
 
                     // Challan Routes
-                    { path: 'sales/challans', element: <InvoiceChallanList /> },
-                    { path: 'sales/challans/create', element: <InvoiceChallan mode="create" /> },
-                    { path: 'sales/challans/:id/edit', element: <InvoiceChallan mode="edit" /> },
+                    { path: 'sales/challans', element: guardRoute('challans', 'read', <InvoiceChallanList />) },
+                    { path: 'sales/challans/create', element: guardRoute('challans', 'create', <InvoiceChallan mode="create" />) },
+                    { path: 'sales/challans/:id/edit', element: guardRoute('challans', 'update', <InvoiceChallan mode="edit" />) },
 
                     // Eway bill Routes
-                    { path: 'sales/eway-bill', element: <EwayBillList /> },
-                    { path: 'sales/eway-bill/create', element: <EwayBillForm mode="create" /> },
-                    { path: 'sales/eway-bill/:id/edit', element: <EwayBillForm mode="edit" /> },
+                    { path: 'sales/eway-bill', element: guardRoute('eway-bills', 'read', <EwayBillList />) },
+                    { path: 'sales/eway-bill/create', element: guardRoute('eway-bills', 'create', <EwayBillForm mode="create" />) },
+                    { path: 'sales/eway-bill/:id/edit', element: guardRoute('eway-bills', 'update', <EwayBillForm mode="edit" />) },
 
                     /* Purchase */
                     // Purchase order Routes
-                    { path: 'purchase/purchase-order', element: <PurchaseOrderList /> },
-                    { path: 'purchase/purchase-order/create', element: <PurchaseOrderForm mode="create" /> },
-                    { path: 'purchase/purchase-order/:id/edit', element: <PurchaseOrderForm mode="edit" /> },
+                    { path: 'purchase/purchase-order', element: guardRoute('purchase-orders', 'read', <PurchaseOrderList />) },
+                    { path: 'purchase/purchase-order/create', element: guardRoute('purchase-orders', 'create', <PurchaseOrderForm mode="create" />) },
+                    { path: 'purchase/purchase-order/:id/edit', element: guardRoute('purchase-orders', 'update', <PurchaseOrderForm mode="edit" />) },
 
                     // Vendor Bills (Accounts Payable) Routes
-                    { path: 'purchase/vendor-bills', element: <VendorBillList /> },
-                    { path: 'purchase/vendor-bills/create', element: <VendorBillForm mode="create" /> },
-                    { path: 'purchase/vendor-bills/:id', element: <VendorBillDetail /> },
-                    { path: 'purchase/vendor-bills/:id/edit', element: <VendorBillForm mode="edit" /> },
+                    { path: 'purchase/vendor-bills', element: guardRoute('vendor-bills', 'read', <VendorBillList />) },
+                    { path: 'purchase/vendor-bills/create', element: guardRoute('vendor-bills', 'create', <VendorBillForm mode="create" />) },
+                    { path: 'purchase/vendor-bills/:id', element: guardRoute('vendor-bills', 'read', <VendorBillDetail />) },
+                    { path: 'purchase/vendor-bills/:id/edit', element: guardRoute('vendor-bills', 'update', <VendorBillForm mode="edit" />) },
 
                     /* Payments */
                     // Customer Receipts (Inward)
-                    { path: 'payments', element: <PaymentReceiptList /> },
-                    { path: 'payments/receipts', element: <PaymentReceiptList /> },
-                    { path: 'payments/receipts/create', element: <PaymentReceiptForm /> },
-                    { path: 'payments/receipts/:id', element: <PaymentReceiptDetail /> },
+                    { path: 'payments', element: guardRoute('payments', 'read', <PaymentReceiptList />) },
+                    { path: 'payments/receipts', element: guardRoute('payments', 'read', <PaymentReceiptList />) },
+                    { path: 'payments/receipts/create', element: guardRoute('payments', 'create', <PaymentReceiptForm />) },
+                    { path: 'payments/receipts/:id', element: guardRoute('payments', 'read', <PaymentReceiptDetail />) },
 
                     // Vendor Payments (Outward)
-                    { path: 'payments/vendor-payments', element: <VendorPaymentList /> },
-                    { path: 'payments/vendor-payments/create', element: <VendorPaymentForm /> },
-                    { path: 'payments/vendor-payments/:id', element: <VendorPaymentDetail /> },
+                    { path: 'payments/vendor-payments', element: guardRoute('payments', 'read', <VendorPaymentList />) },
+                    { path: 'payments/vendor-payments/create', element: guardRoute('payments', 'create', <VendorPaymentForm />) },
+                    { path: 'payments/vendor-payments/:id', element: guardRoute('payments', 'read', <VendorPaymentDetail />) },
 
                     /* Employee & Payroll Management */
                     { path: 'employee', element: <ProtectedRoute module="employees" action="read"><EmployeeList /></ProtectedRoute> },

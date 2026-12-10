@@ -69,27 +69,292 @@ const SubNavItem = ({ to, label, miniLetter, createTo, createTitle, isActive }) 
     );
 };
 
+const NAV_SECTIONS = [
+    {
+        eventKey: 'sidebar-sales',
+        icon: FiTrendingUp,
+        title: 'Sales',
+        items: [
+            {
+                to: '/sales/quotation',
+                label: 'Quotation',
+                miniLetter: 'Q',
+                module: 'quotations',
+                createTo: '/sales/quotation/create',
+                isActive: (p) => p.includes('/sales/quotation'),
+            },
+            {
+                to: '/sales/proforma-invoice',
+                label: 'Proforma Invoice',
+                miniLetter: 'P',
+                module: 'proforma-invoices',
+                createTo: '/sales/proforma-invoice/create',
+                isActive: (p) => p.includes('/sales/proforma-invoice'),
+            },
+            {
+                to: '/sales/invoice',
+                label: 'Invoice',
+                miniLetter: 'I',
+                module: 'invoices',
+                createTo: '/sales/invoice/create',
+                isActive: (p) => p.includes('/sales/invoice'),
+            },
+            {
+                to: '/sales/challans',
+                label: 'Challan',
+                miniLetter: 'C',
+                module: 'challans',
+                createTo: '/sales/challans/create',
+                isActive: (p) => p.includes('/sales/challans'),
+            },
+            {
+                to: '/sales/eway-bill',
+                label: 'E Way Bill',
+                miniLetter: 'E',
+                module: 'eway-bills',
+                createTo: '/sales/eway-bill/create',
+                isActive: (p) => p.includes('/sales/eway-bill'),
+            },
+        ],
+    },
+    {
+        eventKey: 'sidebar-purchase',
+        icon: FiShoppingCart,
+        title: 'Purchase',
+        items: [
+            {
+                to: '/purchase/purchase-order',
+                label: 'Purchase Order',
+                miniLetter: 'P',
+                module: 'purchase-orders',
+                createTo: '/purchase/purchase-order/create',
+                isActive: (p) => p.includes('/purchase/purchase-order'),
+            },
+            {
+                to: '/purchase/vendor-bills',
+                label: 'Vendor Bills',
+                miniLetter: 'V',
+                module: 'vendor-bills',
+                createTo: '/purchase/vendor-bills/create',
+                isActive: (p) => p.includes('/purchase/vendor-bills'),
+            },
+        ],
+    },
+    {
+        eventKey: 'sidebar-payments',
+        icon: FiCreditCard,
+        title: 'Payments',
+        items: [
+            {
+                to: '/payments/receipts',
+                label: 'Customer Receipts',
+                miniLetter: 'R',
+                module: 'payments',
+                createTo: '/payments/receipts/create',
+                isActive: (p) => p === '/payments' || p.startsWith('/payments/receipts'),
+            },
+            {
+                to: '/payments/vendor-payments',
+                label: 'Vendor Payments',
+                miniLetter: 'P',
+                module: 'payments',
+                createTo: '/payments/vendor-payments/create',
+                isActive: (p) => p.startsWith('/payments/vendor-payments'),
+            },
+        ],
+    },
+    {
+        eventKey: 'sidebar-employees',
+        icon: FiUsers,
+        title: 'Employees & HR',
+        items: [
+            {
+                to: '/dashboard/employee',
+                label: 'Employee Directory',
+                miniLetter: 'E',
+                module: 'employees',
+                createTo: '/dashboard/employee/create',
+                isActive: (p) => p === '/dashboard/employee' || p === '/employee',
+            },
+            {
+                to: '/dashboard/employee/attendance',
+                label: 'Attendance Sheet',
+                miniLetter: 'A',
+                module: 'attendance',
+                isActive: (p) => p.includes('/employee/attendance') && !p.includes('/attendance-summary'),
+            },
+            {
+                to: '/dashboard/employee/attendance-summary',
+                label: 'Attendance Summary',
+                miniLetter: 'S',
+                module: 'attendance',
+                isActive: (p) => p.includes('/employee/attendance-summary'),
+            },
+            {
+                to: '/dashboard/employee/shifts',
+                label: 'Shifts & Rosters',
+                miniLetter: 'R',
+                module: 'shifts',
+                isActive: (p) => p.includes('/employee/shifts'),
+            },
+            {
+                to: '/dashboard/employee/leaves',
+                label: 'Leave Requests',
+                miniLetter: 'L',
+                module: 'leaves',
+                isActive: (p) => p.includes('/employee/leaves'),
+            },
+            {
+                to: '/dashboard/employee/payroll',
+                label: 'Payroll & Slips',
+                miniLetter: 'P',
+                module: 'payroll',
+                isActive: (p) => p === '/dashboard/employee/payroll' || p === '/employee/payroll',
+            },
+            {
+                to: '/dashboard/employee/advances',
+                label: 'Advances & Loans',
+                miniLetter: 'A',
+                module: 'payroll',
+                isActive: (p) => p.includes('/employee/advances'),
+            },
+            {
+                to: '/dashboard/employee/salary-templates',
+                label: 'Salary Templates',
+                miniLetter: 'T',
+                module: 'salary-templates',
+                isActive: (p) => p.includes('/employee/salary-templates'),
+            },
+            {
+                to: '/dashboard/employee/payroll-settings',
+                label: 'Payroll Settings',
+                miniLetter: 'S',
+                module: 'payroll-settings',
+                isActive: (p) => p.includes('/employee/payroll-settings'),
+            },
+        ],
+    },
+    {
+        eventKey: 'sidebar-organization',
+        icon: FiBriefcase,
+        title: 'Organization',
+        items: [
+            {
+                to: '/settings',
+                label: 'Firm Settings & Numbering',
+                miniLetter: 'S',
+                module: 'firms',
+                actions: ['read', 'update'],
+                isActive: (p) => p.startsWith('/settings'),
+            },
+            {
+                to: '/firms',
+                label: 'Firms & Branches',
+                miniLetter: 'F',
+                module: 'firms',
+                createTo: '/firms/create',
+                isActive: (p) => p.startsWith('/firms'),
+            },
+            {
+                to: '/parties',
+                label: 'Parties & Customers',
+                miniLetter: 'P',
+                module: 'parties',
+                createTo: '/parties/create',
+                isActive: (p) => p === '/parties' || (p.startsWith('/parties') && !p.includes('party-roles')),
+            },
+            {
+                to: '/parties/party-roles',
+                label: 'Party Roles',
+                miniLetter: 'R',
+                module: 'parties',
+                isActive: (p) => p.includes('party-roles'),
+            },
+        ],
+    },
+    {
+        eventKey: 'sidebar-masters',
+        icon: FiSliders,
+        title: 'Masters',
+        items: [
+            {
+                to: '/masters/products',
+                label: 'Product Catalog',
+                miniLetter: 'P',
+                module: 'products',
+                createTo: '/masters/products/create',
+                isActive: (p) => p.startsWith('/masters/products'),
+            },
+            {
+                to: '/masters/contact-roles',
+                label: 'Contact Roles',
+                miniLetter: 'C',
+                module: 'masters',
+                isActive: (p) => p.includes('/masters/contact-roles'),
+            },
+        ],
+    },
+    {
+        eventKey: 'sidebar-user',
+        icon: FiShield,
+        title: 'Users',
+        items: [
+            {
+                to: '/dashboard/app/user-list',
+                label: 'User List',
+                miniLetter: 'U',
+                module: 'users',
+                isActive: (p) => p === '/dashboard/app/user-list',
+            },
+            {
+                to: '/dashboard/admin/roles-permissions',
+                label: 'Roles & Permissions',
+                miniLetter: 'R',
+                module: 'users',
+                isActive: (p) => p === '/admin/roles-permissions' || p === '/dashboard/admin/roles-permissions',
+            },
+            {
+                to: '/dashboard/app/user-profile',
+                label: 'User Profile',
+                miniLetter: 'P',
+                alwaysVisible: true,
+                isActive: (p) => p === '/dashboard/app/user-profile',
+            },
+        ],
+    },
+];
+
 const VerticalNav = memo(() => {
     const location = useLocation();
     const pathname = location.pathname;
 
-    const { isSuperAdmin, role, can } = usePermission();
-    const isAdmin = isSuperAdmin || role === 'administrator' || role === 'admin';
-    const canViewEmployees = isSuperAdmin || can('employees', 'read');
-    const canViewAttendance = isSuperAdmin || can('attendance', 'read');
-    const canViewShifts = isSuperAdmin || can('shifts', 'read');
-    const canViewLeaves = isSuperAdmin || can('leaves', 'read');
-    const canViewPayroll = isSuperAdmin || can('payroll', 'read');
-    const canViewSalaryTemplates = isSuperAdmin || can('salary-templates', 'read') || can('payroll', 'read');
-    const canViewPayrollSettings = isSuperAdmin || can('payroll-settings', 'read') || can('payroll', 'read');
-    const canViewAnyEmployeeSection =
-        canViewEmployees ||
-        canViewAttendance ||
-        canViewShifts ||
-        canViewLeaves ||
-        canViewPayroll ||
-        canViewSalaryTemplates ||
-        canViewPayrollSettings;
+    const { isSuperAdmin, can } = usePermission();
+
+    const visibleSections = useMemo(() => {
+        const hasItemAccess = (item) => {
+            if (item.alwaysVisible || isSuperAdmin) return true;
+            if (!item.module) return false;
+            const actions = Array.isArray(item.actions) ? item.actions : [item.action || 'read'];
+            return actions.some((act) => can(item.module, act));
+        };
+
+        return NAV_SECTIONS
+            .map((section) => {
+                const permittedItems = section.items
+                    .filter(hasItemAccess)
+                    .map((item) => ({
+                        ...item,
+                        resolvedCreateTo:
+                            item.createTo && (isSuperAdmin || can(item.module, item.createAction || 'create'))
+                                ? item.createTo
+                                : null,
+                    }));
+
+                if (permittedItems.length === 0) return null;
+                return { ...section, items: permittedItems };
+            })
+            .filter(Boolean);
+    }, [isSuperAdmin, can]);
 
     // Determine current active section from URL
     const currentSectionKey = useMemo(() => {
@@ -137,300 +402,31 @@ const VerticalNav = memo(() => {
                     </Link>
                 </li>
 
-                {/* Sales Section */}
-                <Accordion.Item as="li" eventKey="sidebar-sales" bsPrefix="nav-item">
-                    <CustomToggle
-                        eventKey="sidebar-sales"
-                        icon={FiTrendingUp}
-                        title="Sales"
-                        onClick={() => handleToggle('sidebar-sales')}
-                    />
-                    <Accordion.Collapse eventKey="sidebar-sales">
-                        <ul className="sub-nav">
-                            <SubNavItem
-                                to="/sales/quotation"
-                                label="Quotation"
-                                miniLetter="Q"
-                                createTo="/sales/quotation/create"
-                                isActive={pathname.includes('/sales/quotation')}
-                            />
-                            <SubNavItem
-                                to="/sales/proforma-invoice"
-                                label="Proforma Invoice"
-                                miniLetter="P"
-                                createTo="/sales/proforma-invoice/create"
-                                isActive={pathname.includes('/sales/proforma-invoice')}
-                            />
-                            <SubNavItem
-                                to="/sales/invoice"
-                                label="Invoice"
-                                miniLetter="I"
-                                createTo="/sales/invoice/create"
-                                isActive={pathname.includes('/sales/invoice')}
-                            />
-                            <SubNavItem
-                                to="/sales/challans"
-                                label="Challan"
-                                miniLetter="C"
-                                createTo="/sales/challans/create"
-                                isActive={pathname.includes('/sales/challans')}
-                            />
-                            <SubNavItem
-                                to="/sales/eway-bill"
-                                label="E Way Bill"
-                                miniLetter="E"
-                                createTo="/sales/eway-bill/create"
-                                isActive={pathname.includes('/sales/eway-bill')}
-                            />
-                        </ul>
-                    </Accordion.Collapse>
-                </Accordion.Item>
-
-                {/* Purchase Section */}
-                <Accordion.Item as="li" eventKey="sidebar-purchase" bsPrefix="nav-item">
-                    <CustomToggle
-                        eventKey="sidebar-purchase"
-                        icon={FiShoppingCart}
-                        title="Purchase"
-                        onClick={() => handleToggle('sidebar-purchase')}
-                    />
-                    <Accordion.Collapse eventKey="sidebar-purchase">
-                        <ul className="sub-nav">
-                            <SubNavItem
-                                to="/purchase/purchase-order"
-                                label="Purchase Order"
-                                miniLetter="P"
-                                createTo="/purchase/purchase-order/create"
-                                isActive={pathname.includes('/purchase/purchase-order')}
-                            />
-                            <SubNavItem
-                                to="/purchase/vendor-bills"
-                                label="Vendor Bills"
-                                miniLetter="V"
-                                createTo="/purchase/vendor-bills/create"
-                                isActive={pathname.includes('/purchase/vendor-bills')}
-                            />
-                        </ul>
-                    </Accordion.Collapse>
-                </Accordion.Item>
-
-                {/* Payments Section */}
-                <Accordion.Item as="li" eventKey="sidebar-payments" bsPrefix="nav-item">
-                    <CustomToggle
-                        eventKey="sidebar-payments"
-                        icon={FiCreditCard}
-                        title="Payments"
-                        onClick={() => handleToggle('sidebar-payments')}
-                    />
-                    <Accordion.Collapse eventKey="sidebar-payments">
-                        <ul className="sub-nav">
-                            <SubNavItem
-                                to="/payments/receipts"
-                                label="Customer Receipts"
-                                miniLetter="R"
-                                createTo="/payments/receipts/create"
-                                isActive={pathname === '/payments' || pathname.startsWith('/payments/receipts')}
-                            />
-                            <SubNavItem
-                                to="/payments/vendor-payments"
-                                label="Vendor Payments"
-                                miniLetter="P"
-                                createTo="/payments/vendor-payments/create"
-                                isActive={pathname.startsWith('/payments/vendor-payments')}
-                            />
-                        </ul>
-                    </Accordion.Collapse>
-                </Accordion.Item>
-
-                {/* Employees & HR Section */}
-                {canViewAnyEmployeeSection && (
-                    <Accordion.Item as="li" eventKey="sidebar-employees" bsPrefix="nav-item">
+                {/* Permission-Driven ERP Sections */}
+                {visibleSections.map((section) => (
+                    <Accordion.Item key={section.eventKey} as="li" eventKey={section.eventKey} bsPrefix="nav-item">
                         <CustomToggle
-                            eventKey="sidebar-employees"
-                            icon={FiUsers}
-                            title="Employees & HR"
-                            onClick={() => handleToggle('sidebar-employees')}
+                            eventKey={section.eventKey}
+                            icon={section.icon}
+                            title={section.title}
+                            onClick={() => handleToggle(section.eventKey)}
                         />
-                        <Accordion.Collapse eventKey="sidebar-employees">
+                        <Accordion.Collapse eventKey={section.eventKey}>
                             <ul className="sub-nav">
-                                {canViewEmployees && (
+                                {section.items.map((item) => (
                                     <SubNavItem
-                                        to="/dashboard/employee"
-                                        label="Employee Directory"
-                                        miniLetter="E"
-                                        createTo={(isSuperAdmin || can('employees', 'create')) ? '/dashboard/employee/create' : null}
-                                        isActive={pathname === '/dashboard/employee' || pathname === '/employee'}
+                                        key={item.to}
+                                        to={item.to}
+                                        label={item.label}
+                                        miniLetter={item.miniLetter}
+                                        createTo={item.resolvedCreateTo}
+                                        isActive={item.isActive(pathname)}
                                     />
-                                )}
-                                {canViewAttendance && (
-                                    <SubNavItem
-                                        to="/dashboard/employee/attendance"
-                                        label="Attendance Sheet"
-                                        miniLetter="A"
-                                        isActive={pathname.includes('/employee/attendance') && !pathname.includes('/attendance-summary')}
-                                    />
-                                )}
-                                {canViewAttendance && (
-                                    <SubNavItem
-                                        to="/dashboard/employee/attendance-summary"
-                                        label="Attendance Summary"
-                                        miniLetter="S"
-                                        isActive={pathname.includes('/employee/attendance-summary')}
-                                    />
-                                )}
-                                {canViewShifts && (
-                                    <SubNavItem
-                                        to="/dashboard/employee/shifts"
-                                        label="Shifts & Rosters"
-                                        miniLetter="R"
-                                        isActive={pathname.includes('/employee/shifts')}
-                                    />
-                                )}
-                                {canViewLeaves && (
-                                    <SubNavItem
-                                        to="/dashboard/employee/leaves"
-                                        label="Leave Requests"
-                                        miniLetter="L"
-                                        isActive={pathname.includes('/employee/leaves')}
-                                    />
-                                )}
-                                {canViewPayroll && (
-                                    <SubNavItem
-                                        to="/dashboard/employee/payroll"
-                                        label="Payroll & Slips"
-                                        miniLetter="P"
-                                        isActive={pathname === '/dashboard/employee/payroll' || pathname === '/employee/payroll'}
-                                    />
-                                )}
-                                {canViewPayroll && (
-                                    <SubNavItem
-                                        to="/dashboard/employee/advances"
-                                        label="Advances & Loans"
-                                        miniLetter="A"
-                                        isActive={pathname.includes('/employee/advances')}
-                                    />
-                                )}
-                                {canViewSalaryTemplates && (
-                                    <SubNavItem
-                                        to="/dashboard/employee/salary-templates"
-                                        label="Salary Templates"
-                                        miniLetter="T"
-                                        isActive={pathname.includes('/employee/salary-templates')}
-                                    />
-                                )}
-                                {canViewPayrollSettings && (
-                                    <SubNavItem
-                                        to="/dashboard/employee/payroll-settings"
-                                        label="Payroll Settings"
-                                        miniLetter="S"
-                                        isActive={pathname.includes('/employee/payroll-settings')}
-                                    />
-                                )}
+                                ))}
                             </ul>
                         </Accordion.Collapse>
                     </Accordion.Item>
-                )}
-
-                {/* Organization Section */}
-                <Accordion.Item as="li" eventKey="sidebar-organization" bsPrefix="nav-item">
-                    <CustomToggle
-                        eventKey="sidebar-organization"
-                        icon={FiBriefcase}
-                        title="Organization"
-                        onClick={() => handleToggle('sidebar-organization')}
-                    />
-                    <Accordion.Collapse eventKey="sidebar-organization">
-                        <ul className="sub-nav">
-                            <SubNavItem
-                                to="/settings"
-                                label="Firm Settings & Numbering"
-                                miniLetter="S"
-                                isActive={pathname.startsWith('/settings')}
-                            />
-                            <SubNavItem
-                                to="/firms"
-                                label="Firms & Branches"
-                                miniLetter="F"
-                                createTo="/firms/create"
-                                isActive={pathname.startsWith('/firms')}
-                            />
-                            <SubNavItem
-                                to="/parties"
-                                label="Parties & Customers"
-                                miniLetter="P"
-                                createTo="/parties/create"
-                                isActive={pathname === '/parties' || (pathname.startsWith('/parties') && !pathname.includes('party-roles'))}
-                            />
-                            <SubNavItem
-                                to="/parties/party-roles"
-                                label="Party Roles"
-                                miniLetter="R"
-                                isActive={pathname.includes('party-roles')}
-                            />
-                        </ul>
-                    </Accordion.Collapse>
-                </Accordion.Item>
-
-                {/* Masters Section */}
-                <Accordion.Item as="li" eventKey="sidebar-masters" bsPrefix="nav-item">
-                    <CustomToggle
-                        eventKey="sidebar-masters"
-                        icon={FiSliders}
-                        title="Masters"
-                        onClick={() => handleToggle('sidebar-masters')}
-                    />
-                    <Accordion.Collapse eventKey="sidebar-masters">
-                        <ul className="sub-nav">
-                            <SubNavItem
-                                to="/masters/products"
-                                label="Product Catalog"
-                                miniLetter="P"
-                                createTo="/masters/products/create"
-                                isActive={pathname.startsWith('/masters/products')}
-                            />
-                            <SubNavItem
-                                to="/masters/contact-roles"
-                                label="Contact Roles"
-                                miniLetter="C"
-                                isActive={pathname.includes('/masters/contact-roles')}
-                            />
-                        </ul>
-                    </Accordion.Collapse>
-                </Accordion.Item>
-
-                {/* Users & Access Section */}
-                <Accordion.Item as="li" eventKey="sidebar-user" bsPrefix="nav-item">
-                    <CustomToggle
-                        eventKey="sidebar-user"
-                        icon={FiShield}
-                        title="Users"
-                        onClick={() => handleToggle('sidebar-user')}
-                    />
-                    <Accordion.Collapse eventKey="sidebar-user">
-                        <ul className="sub-nav">
-                            <SubNavItem
-                                to="/dashboard/app/user-list"
-                                label="User List"
-                                miniLetter="U"
-                                isActive={pathname === '/dashboard/app/user-list'}
-                            />
-                            {isAdmin && (
-                                <SubNavItem
-                                    to="/dashboard/admin/roles-permissions"
-                                    label="Roles & Permissions"
-                                    miniLetter="R"
-                                    isActive={pathname === '/admin/roles-permissions' || pathname === '/dashboard/admin/roles-permissions'}
-                                />
-                            )}
-                            <SubNavItem
-                                to="/dashboard/app/user-profile"
-                                label="User Profile"
-                                miniLetter="P"
-                                isActive={pathname === '/dashboard/app/user-profile'}
-                            />
-                        </ul>
-                    </Accordion.Collapse>
-                </Accordion.Item>
+                ))}
             </Accordion>
         </Fragment>
     );

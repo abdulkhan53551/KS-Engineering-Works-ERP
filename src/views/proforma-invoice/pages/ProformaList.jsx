@@ -22,6 +22,7 @@ import {
     useConvertProformaToInvoice
 } from '../hooks/useApi';
 import ProformaPdfModal from '../components/ProformaPdfModal';
+import { usePermission } from '../../../hooks/usePermission';
 import './proforma.scss';
 
 const STATUS_TABS = [
@@ -37,6 +38,14 @@ const STATUS_TABS = [
 const ProformaList = () => {
     const navigate = useNavigate();
     const { navigateWithBranch, BranchModal } = useBranchAction();
+    const { can } = usePermission();
+
+    const canCreate = can('proforma-invoices', 'create');
+    const canUpdate = can('proforma-invoices', 'update');
+    const canDelete = can('proforma-invoices', 'delete');
+    const canPrint = can('proforma-invoices', 'print');
+    const canConvertInvoice = can('invoices', 'create');
+    const hasProformaMoreActions = canCreate || canConvertInvoice || canDelete;
 
     // Tenant / Active Firm & Branch Context
     const { activeFirm, activeBranch } = useSelector((state) => state.firmReducer || {});
@@ -266,15 +275,17 @@ const ProformaList = () => {
                     >
                         <FaSyncAlt size={12} className={isFetching ? 'fa-spin theme-crimson' : 'text-secondary'} />
                     </Button>
-                    <Button
-                        variant="danger"
-                        className="btn-crimson d-flex align-items-center gap-1.5 shadow-sm px-3"
-                        style={{ height: '34px', fontSize: '0.82rem', fontWeight: 600 }}
-                        onClick={() => navigateWithBranch('/sales/proforma-invoice/create', 'Select Branch for Proforma Invoice')}
-                    >
-                        <FaPlus size={11} />
-                        <span>Create Proforma Invoice</span>
-                    </Button>
+                    {canCreate && (
+                        <Button
+                            variant="danger"
+                            className="btn-crimson d-flex align-items-center gap-1.5 shadow-sm px-3"
+                            style={{ height: '34px', fontSize: '0.82rem', fontWeight: 600 }}
+                            onClick={() => navigateWithBranch('/sales/proforma-invoice/create', 'Select Branch for Proforma Invoice')}
+                        >
+                            <FaPlus size={11} />
+                            <span>Create Proforma Invoice</span>
+                        </Button>
+                    )}
                 </Col>
             </Row>
 
@@ -395,21 +406,23 @@ const ProformaList = () => {
                             </Dropdown>
 
                             {/* Trash Button */}
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setIsTrash(!isTrash);
-                                    if (!isTrash) setStatusFilter('');
-                                    setPage(1);
-                                    setSelectedIds([]);
-                                }}
-                                className={`proforma-tab-btn trash-tab ${isTrash ? 'active' : ''}`}
-                                style={{ height: '31px', fontSize: '0.78rem', padding: '4px 10px' }}
-                                title={isTrash ? "Exit Trash View" : "View Deleted Proformas"}
-                            >
-                                <FaTrash size={10} className="me-1.5" />
-                                <span>Trash</span>
-                            </button>
+                            {canDelete && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsTrash(!isTrash);
+                                        if (!isTrash) setStatusFilter('');
+                                        setPage(1);
+                                        setSelectedIds([]);
+                                    }}
+                                    className={`proforma-tab-btn trash-tab ${isTrash ? 'active' : ''}`}
+                                    style={{ height: '31px', fontSize: '0.78rem', padding: '4px 10px' }}
+                                    title={isTrash ? "Exit Trash View" : "View Deleted Proformas"}
+                                >
+                                    <FaTrash size={10} className="me-1.5" />
+                                    <span>Trash</span>
+                                </button>
+                            )}
                         </div>
 
                         {/* Right side: Date Filter, Search & Reset */}
@@ -602,7 +615,7 @@ const ProformaList = () => {
                 </Card.Header>
 
                 {/* Dedicated Bulk Selection Bar */}
-                {selectedIds.length > 0 && (
+                {canDelete && selectedIds.length > 0 && (
                     <div className="px-3 py-2 bg-light border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
                         <div className="d-flex align-items-center gap-2">
                             <Badge bg="dark" className="px-2.5 py-1.5" style={{ fontSize: '0.75rem', fontWeight: 600 }}>
@@ -734,14 +747,24 @@ const ProformaList = () => {
 
                                                 {/* Proforma No & Date */}
                                                 <td>
-                                                    <Link
-                                                        to={`/sales/proforma-invoice/${p.id}/edit`}
-                                                        className="proforma-number-link fw-bold theme-crimson d-block text-truncate"
-                                                        style={{ maxWidth: '140px' }}
-                                                        title={pNo}
-                                                    >
-                                                        {pNo}
-                                                    </Link>
+                                                    {canUpdate ? (
+                                                        <Link
+                                                            to={`/sales/proforma-invoice/${p.id}/edit`}
+                                                            className="proforma-number-link fw-bold theme-crimson d-block text-truncate"
+                                                            style={{ maxWidth: '140px' }}
+                                                            title={pNo}
+                                                        >
+                                                            {pNo}
+                                                        </Link>
+                                                    ) : (
+                                                        <span
+                                                            className="proforma-number-link fw-bold theme-crimson d-block text-truncate"
+                                                            style={{ maxWidth: '140px' }}
+                                                            title={pNo}
+                                                        >
+                                                            {pNo}
+                                                        </span>
+                                                    )}
                                                     <div className="text-muted d-flex align-items-center gap-1 mt-0.5" style={{ fontSize: '0.72rem' }}>
                                                         <FaRegClock size={9} />
                                                         <span>{pDate}</span>
@@ -862,63 +885,75 @@ const ProformaList = () => {
                                                 <td className="text-center">
                                                     <div className="proforma-actions-group d-flex align-items-center justify-content-center gap-1">
                                                         {/* View PDF */}
-                                                        <OverlayTrigger placement="top" overlay={<Tooltip id={`tooltip-view-pdf-${p.id}`}>View & Download PDF</Tooltip>}>
-                                                            <button
-                                                                type="button"
-                                                                className="btn-table-action btn-action-pdf"
-                                                                onClick={() => handleOpenPdf(p)}
-                                                                title="View PDF"
-                                                            >
-                                                                <FaEye size={12} />
-                                                            </button>
-                                                        </OverlayTrigger>
+                                                        {canPrint && (
+                                                            <OverlayTrigger placement="top" overlay={<Tooltip id={`tooltip-view-pdf-${p.id}`}>View & Download PDF</Tooltip>}>
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn-table-action btn-action-pdf"
+                                                                    onClick={() => handleOpenPdf(p)}
+                                                                    title="View PDF"
+                                                                >
+                                                                    <FaEye size={12} />
+                                                                </button>
+                                                            </OverlayTrigger>
+                                                        )}
 
                                                         {!isTrash ? (
                                                             <>
                                                                 {/* Edit */}
-                                                                <OverlayTrigger placement="top" overlay={<Tooltip id={`tooltip-edit-pi-${p.id}`}>Edit Proforma</Tooltip>}>
-                                                                    <button
-                                                                        type="button"
-                                                                        className="btn-table-action btn-action-edit"
-                                                                        onClick={() => navigateWithBranch(`/sales/proforma-invoice/${p.id}/edit`, 'Select Branch for Edit')}
-                                                                        title="Edit"
-                                                                    >
-                                                                        <FaEdit size={12} />
-                                                                    </button>
-                                                                </OverlayTrigger>
+                                                                {canUpdate && (
+                                                                    <OverlayTrigger placement="top" overlay={<Tooltip id={`tooltip-edit-pi-${p.id}`}>Edit Proforma</Tooltip>}>
+                                                                        <button
+                                                                            type="button"
+                                                                            className="btn-table-action btn-action-edit"
+                                                                            onClick={() => navigateWithBranch(`/sales/proforma-invoice/${p.id}/edit`, 'Select Branch for Edit')}
+                                                                            title="Edit"
+                                                                        >
+                                                                            <FaEdit size={12} />
+                                                                        </button>
+                                                                    </OverlayTrigger>
+                                                                )}
 
                                                                 {/* Dropdown More */}
-                                                                <Dropdown align="end" drop={idx > 0 && idx >= proformas.length - 1 ? 'up' : 'down'}>
-                                                                    <Dropdown.Toggle as="button" className="btn-table-action btn-action-more" id={`pi-action-${p.id}`}>
-                                                                        ⋮
-                                                                    </Dropdown.Toggle>
-                                                                    <Dropdown.Menu className="shadow-lg border-0 py-1 bg-white" style={{ minWidth: '190px', zIndex: 1080 }}>
-                                                                        <Dropdown.Item onClick={() => navigateWithBranch(`/sales/proforma-invoice/${p.id}/duplicate`, 'Select Branch for Duplicate')}>
-                                                                            <FaCopy className="me-2 text-primary" size={11} /> Duplicate Proforma
-                                                                        </Dropdown.Item>
+                                                                {hasProformaMoreActions && (
+                                                                    <Dropdown align="end" drop={idx > 0 && idx >= proformas.length - 1 ? 'up' : 'down'}>
+                                                                        <Dropdown.Toggle as="button" className="btn-table-action btn-action-more" id={`pi-action-${p.id}`}>
+                                                                            ⋮
+                                                                        </Dropdown.Toggle>
+                                                                        <Dropdown.Menu className="shadow-lg border-0 py-1 bg-white" style={{ minWidth: '190px', zIndex: 1080 }}>
+                                                                            {canCreate && (
+                                                                                <Dropdown.Item onClick={() => navigateWithBranch(`/sales/proforma-invoice/${p.id}/duplicate`, 'Select Branch for Duplicate')}>
+                                                                                    <FaCopy className="me-2 text-primary" size={11} /> Duplicate Proforma
+                                                                                </Dropdown.Item>
+                                                                            )}
 
-                                                                        {!isConverted && (
-                                                                            <Dropdown.Item onClick={() => handleConvertToInvoice(p)}>
-                                                                                <FaExchangeAlt className="me-2 text-success" size={11} /> Convert to Tax Invoice
-                                                                            </Dropdown.Item>
-                                                                        )}
+                                                                            {!isConverted && canConvertInvoice && (
+                                                                                <Dropdown.Item onClick={() => handleConvertToInvoice(p)}>
+                                                                                    <FaExchangeAlt className="me-2 text-success" size={11} /> Convert to Tax Invoice
+                                                                                </Dropdown.Item>
+                                                                            )}
 
-                                                                        <Dropdown.Divider />
+                                                                            {canDelete && (
+                                                                                <>
+                                                                                    {(canCreate || (!isConverted && canConvertInvoice)) && <Dropdown.Divider />}
 
-                                                                        <Dropdown.Item
-                                                                            className="text-danger"
-                                                                            onClick={() => {
-                                                                                if (window.confirm(`Move Proforma #${pNo} to trash?`)) {
-                                                                                    deleteMutation.mutate(p.id);
-                                                                                }
-                                                                            }}
-                                                                        >
-                                                                            <FaTrash className="me-2" size={11} /> Move to Trash
-                                                                        </Dropdown.Item>
-                                                                    </Dropdown.Menu>
-                                                                </Dropdown>
+                                                                                    <Dropdown.Item
+                                                                                        className="text-danger"
+                                                                                        onClick={() => {
+                                                                                            if (window.confirm(`Move Proforma #${pNo} to trash?`)) {
+                                                                                                deleteMutation.mutate(p.id);
+                                                                                            }
+                                                                                        }}
+                                                                                    >
+                                                                                        <FaTrash className="me-2" size={11} /> Move to Trash
+                                                                                    </Dropdown.Item>
+                                                                                </>
+                                                                            )}
+                                                                        </Dropdown.Menu>
+                                                                    </Dropdown>
+                                                                )}
                                                             </>
-                                                        ) : (
+                                                        ) : canDelete ? (
                                                             /* Restore from Trash */
                                                             <OverlayTrigger placement="top" overlay={<Tooltip id={`tooltip-restore-pi-${p.id}`}>Restore Proforma</Tooltip>}>
                                                                 <button
@@ -930,7 +965,7 @@ const ProformaList = () => {
                                                                     <FaUndo size={12} />
                                                                 </button>
                                                             </OverlayTrigger>
-                                                        )}
+                                                        ) : null}
                                                     </div>
                                                 </td>
                                             </tr>

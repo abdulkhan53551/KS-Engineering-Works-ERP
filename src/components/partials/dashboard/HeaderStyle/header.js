@@ -19,6 +19,7 @@ import Logo from '../../components/logo';
 import { useSelector } from 'react-redux';
 import * as SettingSelector from '../../../../store/setting/selectors';
 import { useLogout } from '../../../../views/auth/hooks/api.hooks';
+import { usePermission } from '../../../../hooks/usePermission';
 import EntitySwitcher from './EntitySwitcher';
 
 const Header = memo((props) => {
@@ -27,6 +28,7 @@ const Header = memo((props) => {
     const { mutate: logoutApi } = useLogout();
     const currentUser = useSelector((state) => state.authReducer?.user);
     const { activeFirm } = useSelector((state) => state.firmReducer || {});
+    const { isSuperAdmin, can } = usePermission();
     const brandTitle = activeFirm?.trade_name || activeFirm?.firm_name || 'K.S. Engineering';
 
     const displayName = currentUser?.firstName
@@ -34,11 +36,7 @@ const Header = memo((props) => {
         : (currentUser?.userName || 'User');
     const displayRole = currentUser?.roleName || currentUser?.role || 'Administrator';
 
-    const isAdmin = currentUser?.isSuperAdmin ||
-                    currentUser?.role === 'administrator' ||
-                    currentUser?.role === 'admin' ||
-                    currentUser?.roleSlug === 'super-admin' ||
-                    currentUser?.dataScope === 'GLOBAL';
+    const canManageRolesPermissions = isSuperAdmin || can('users', 'read');
 
     // Generate dynamic user initials (e.g. "Sabir Khan" -> "SK")
     const getInitials = (name) => {
@@ -235,7 +233,7 @@ const Header = memo((props) => {
                                         <FiUser size={13} className="text-primary" />
                                         <span>My Profile</span>
                                     </Dropdown.Item>
-                                    {isAdmin && (
+                                    {canManageRolesPermissions && (
                                         <Dropdown.Item as={Link} to="/dashboard/admin/roles-permissions" className="d-flex align-items-center gap-2 py-1.5 font-size-12">
                                             <FiShield size={13} className="text-secondary" />
                                             <span>Roles & Permissions</span>
@@ -299,7 +297,7 @@ const Header = memo((props) => {
                                     <FiChevronRight size={13} className="text-muted" />
                                 </Link>
 
-                                {isAdmin && (
+                                {canManageRolesPermissions && (
                                     <Link
                                         to="/dashboard/admin/roles-permissions"
                                         className="mobile-action-item d-flex align-items-center justify-content-between text-decoration-none px-2 py-1.5 rounded-2"

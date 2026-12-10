@@ -37,6 +37,7 @@ import { useListPagination, useRowSelection } from '../../../hooks/useListManage
 import useTrashActions from '../../../hooks/useTrashActions';
 import useBranchAction from '../../../hooks/useBranchAction';
 import TableActionMenu, { useTableActionMenu } from '../../../components/common/TableActionMenu';
+import { usePermission } from '../../../hooks/usePermission';
 
 // Import modern invoice styling system for unified enterprise UI
 import '../../invoice/pages/invoice-list-modern.scss';
@@ -44,6 +45,13 @@ import '../../invoice/pages/invoice.scss';
 
 const InvoiceChallan = () => {
    const navigate = useNavigate();
+   const { can } = usePermission();
+   const canCreate = can('challans', 'create');
+   const canUpdate = can('challans', 'update');
+   const canDelete = can('challans', 'delete');
+   const canPrint = can('challans', 'print');
+   const canCreateInvoice = can('invoices', 'create');
+   const canUpdateInvoice = can('invoices', 'update');
    // Branch check for multi-branch awareness
    const { navigateWithBranch, BranchModal } = useBranchAction();
 
@@ -251,11 +259,13 @@ const InvoiceChallan = () => {
                      </div>
 
                      <div className="d-flex align-items-center gap-2.5 flex-wrap">
-                        <TrashTabFilter
-                           isTrash={isTrash}
-                           onTabChange={handleTabChange}
-                        />
-                        {!isTrash && (
+                        {canDelete && (
+                           <TrashTabFilter
+                              isTrash={isTrash}
+                              onTabChange={handleTabChange}
+                           />
+                        )}
+                        {!isTrash && canCreate && (
                            <Button
                               type="button"
                               variant="primary"
@@ -270,23 +280,25 @@ const InvoiceChallan = () => {
                      </div>
                   </Card.Header>
 
-                  <BulkActionBar
-                     selectedCount={selectedCount}
-                     isTrash={isTrash}
-                     onBulkDelete={() => confirmBulkSoftDelete(selectedCount, () => {
-                        bulkDeleteInvoiceChallans({ ids: selectedIds, isPermanentDelete: false });
-                        handleDeselectAll();
-                     })}
-                     onBulkRestore={() => confirmBulkRestore(selectedCount, () => {
-                        bulkRestoreInvoiceChallans({ ids: selectedIds });
-                        handleDeselectAll();
-                     })}
-                     onBulkPermanentDelete={() => confirmBulkPermanentDelete(selectedCount, () => {
-                        bulkDeleteInvoiceChallans({ ids: selectedIds, isPermanentDelete: true });
-                        handleDeselectAll();
-                     })}
-                     onDeselectAll={handleDeselectAll}
-                  />
+                  {canDelete && (
+                     <BulkActionBar
+                        selectedCount={selectedCount}
+                        isTrash={isTrash}
+                        onBulkDelete={() => confirmBulkSoftDelete(selectedCount, () => {
+                           bulkDeleteInvoiceChallans({ ids: selectedIds, isPermanentDelete: false });
+                           handleDeselectAll();
+                        })}
+                        onBulkRestore={() => confirmBulkRestore(selectedCount, () => {
+                           bulkRestoreInvoiceChallans({ ids: selectedIds });
+                           handleDeselectAll();
+                        })}
+                        onBulkPermanentDelete={() => confirmBulkPermanentDelete(selectedCount, () => {
+                           bulkDeleteInvoiceChallans({ ids: selectedIds, isPermanentDelete: true });
+                           handleDeselectAll();
+                        })}
+                        onDeselectAll={handleDeselectAll}
+                     />
+                  )}
 
                   <Card.Body className="px-0">
                      {/* Modern Controls & Filter Toolbar */}
@@ -595,9 +607,15 @@ const InvoiceChallan = () => {
                                                 {isBilled ? (
                                                    <span className="badge rounded-pill fw-semibold" style={{ backgroundColor: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', fontSize: '0.72rem', padding: '3px 8px' }}>
                                                       {item.invoiceNo ? (
-                                                         <Link to={`/sales/invoice/${item.invoiceId}/edit`} className="text-success fw-bold text-decoration-none">
-                                                            ✓ Invoiced (#{item.invoiceNo})
-                                                         </Link>
+                                                         canUpdateInvoice ? (
+                                                            <Link to={`/sales/invoice/${item.invoiceId}/edit`} className="text-success fw-bold text-decoration-none">
+                                                               ✓ Invoiced (#{item.invoiceNo})
+                                                            </Link>
+                                                         ) : (
+                                                            <span className="text-success fw-bold">
+                                                               ✓ Invoiced (#{item.invoiceNo})
+                                                            </span>
+                                                         )
                                                       ) : (
                                                          '✓ Invoiced'
                                                       )}
@@ -630,29 +648,33 @@ const InvoiceChallan = () => {
                                              {!isTrash ? (
                                                 <div className="action-btn-group">
                                                    {/* Primary Action: Download PDF */}
-                                                   <Button
-                                                      variant="light"
-                                                      size="sm"
-                                                      className="btn-action-primary-pdf"
-                                                      title="Download Delivery Challan PDF"
-                                                      disabled={downloadingChallanId === item.challanId}
-                                                      onClick={() => downloadDeliveryChallanPdf({ challanId: item.challanId, challanNo: item.challanNo })}
-                                                   >
-                                                      {downloadingChallanId === item.challanId ? (
-                                                         <Spinner animation="border" size="sm" style={{ width: '12px', height: '12px' }} />
-                                                      ) : (
-                                                         <FaDownload size={11} className="text-secondary" />
-                                                      )}
-                                                   </Button>
+                                                   {canPrint && (
+                                                      <Button
+                                                         variant="light"
+                                                         size="sm"
+                                                         className="btn-action-primary-pdf"
+                                                         title="Download Delivery Challan PDF"
+                                                         disabled={downloadingChallanId === item.challanId}
+                                                         onClick={() => downloadDeliveryChallanPdf({ challanId: item.challanId, challanNo: item.challanNo })}
+                                                      >
+                                                         {downloadingChallanId === item.challanId ? (
+                                                            <Spinner animation="border" size="sm" style={{ width: '12px', height: '12px' }} />
+                                                         ) : (
+                                                            <FaDownload size={11} className="text-secondary" />
+                                                         )}
+                                                      </Button>
+                                                   )}
 
                                                    {/* Secondary Actions 3-Dots Button */}
-                                                   <TableActionMenu.Trigger
-                                                      isActive={isActionMenuOpen(item.challanId)}
-                                                      id={`challan-actions-${item.challanId}`}
-                                                      onClick={(e) => toggleMenu(item.challanId, item, e.currentTarget)}
-                                                   />
+                                                   {((canCreateInvoice && !isBilled) || canUpdate || canPrint || canDelete) && (
+                                                      <TableActionMenu.Trigger
+                                                         isActive={isActionMenuOpen(item.challanId)}
+                                                         id={`challan-actions-${item.challanId}`}
+                                                         onClick={(e) => toggleMenu(item.challanId, item, e.currentTarget)}
+                                                      />
+                                                   )}
                                                 </div>
-                                             ) : (
+                                             ) : canDelete ? (
                                                 <div className="action-btn-group">
                                                    <Button
                                                       variant="outline-success"
@@ -673,7 +695,7 @@ const InvoiceChallan = () => {
                                                       <FaExclamationTriangle size={11} />
                                                    </Button>
                                                 </div>
-                                             )}
+                                             ) : null}
                                           </td>
                                        </tr>
                                     );
@@ -722,7 +744,7 @@ const InvoiceChallan = () => {
                return (
                   <>
                      {/* Convert to Invoice (if unbilled) */}
-                     {!isBilled && (
+                     {!isBilled && canCreateInvoice && (
                         <Dropdown.Item
                            className="d-flex align-items-center gap-2 text-primary fw-semibold"
                            onClick={() => navigateWithBranch(`/sales/invoice/create?fromChallanId=${item.challanId}`, 'Select Branch for Invoice')}
@@ -732,33 +754,41 @@ const InvoiceChallan = () => {
                         </Dropdown.Item>
                      )}
 
-                     <Dropdown.Item
-                        as={Link}
-                        to={`/sales/challans/${item.challanId}/edit`}
-                        className="d-flex align-items-center gap-2"
-                     >
-                        <FaPen size={12} className="text-muted" />
-                        <span>Edit Challan</span>
-                     </Dropdown.Item>
+                     {canUpdate && (
+                        <Dropdown.Item
+                           as={Link}
+                           to={`/sales/challans/${item.challanId}/edit`}
+                           className="d-flex align-items-center gap-2"
+                        >
+                           <FaPen size={12} className="text-muted" />
+                           <span>Edit Challan</span>
+                        </Dropdown.Item>
+                     )}
 
-                     <Dropdown.Item
-                        className="d-flex align-items-center gap-2"
-                        disabled={downloadingChallanId === item.challanId}
-                        onClick={() => downloadDeliveryChallanPdf({ challanId: item.challanId, challanNo: item.challanNo })}
-                     >
-                        <FaDownload size={12} className="text-muted" />
-                        <span>Download PDF</span>
-                     </Dropdown.Item>
+                     {canPrint && (
+                        <Dropdown.Item
+                           className="d-flex align-items-center gap-2"
+                           disabled={downloadingChallanId === item.challanId}
+                           onClick={() => downloadDeliveryChallanPdf({ challanId: item.challanId, challanNo: item.challanNo })}
+                        >
+                           <FaDownload size={12} className="text-muted" />
+                           <span>Download PDF</span>
+                        </Dropdown.Item>
+                     )}
 
-                     <Dropdown.Divider className="my-1" />
+                     {canDelete && (
+                        <>
+                           {((!isBilled && canCreateInvoice) || canUpdate || canPrint) && <Dropdown.Divider className="my-1" />}
 
-                     <Dropdown.Item
-                        className="d-flex align-items-center gap-2 text-danger"
-                        onClick={() => confirmSoftDelete(`Challan "${item.challanNo}"`, () => deleteInvoiceChallan({ id: item.challanId, isPermanentDelete: false }))}
-                     >
-                        <FaTrash size={12} />
-                        <span>Move to Trash</span>
-                     </Dropdown.Item>
+                           <Dropdown.Item
+                              className="d-flex align-items-center gap-2 text-danger"
+                              onClick={() => confirmSoftDelete(`Challan "${item.challanNo}"`, () => deleteInvoiceChallan({ id: item.challanId, isPermanentDelete: false }))}
+                           >
+                              <FaTrash size={12} />
+                              <span>Move to Trash</span>
+                           </Dropdown.Item>
+                        </>
+                     )}
                   </>
                );
             }}

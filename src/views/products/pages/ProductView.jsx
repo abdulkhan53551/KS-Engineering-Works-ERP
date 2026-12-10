@@ -20,6 +20,7 @@ import {
     FaCogs
 } from 'react-icons/fa';
 import PageLoader from '../../../components/PageLoader';
+import { usePermission } from '../../../hooks/usePermission';
 import defaultProductImage from '../../../assets/images/shapes/01.png';
 import moment from 'moment';
 
@@ -50,6 +51,8 @@ const getItemTypeBadge = (type) => {
 const ProductView = () => {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { can } = usePermission();
+    const canUpdate = can('products', 'update');
 
     const { data: product, isLoading } = useProductById(id);
 
@@ -120,12 +123,14 @@ const ProductView = () => {
                         </div>
 
                         <div className="d-flex align-items-center gap-2">
-                            <Link to={`/masters/products/${id}/edit`}>
-                                <Button variant="primary" size="sm" className="d-flex align-items-center gap-2 px-3">
-                                    <FaPen size={11} />
-                                    <span>Edit Product</span>
-                                </Button>
-                            </Link>
+                            {canUpdate && (
+                                <Link to={`/masters/products/${id}/edit`}>
+                                    <Button variant="primary" size="sm" className="d-flex align-items-center gap-2 px-3">
+                                        <FaPen size={11} />
+                                        <span>Edit Product</span>
+                                    </Button>
+                                </Link>
+                            )}
                         </div>
                     </div>
                 </Card.Body>

@@ -29,9 +29,15 @@ import moment from 'moment';
 import VendorBillStatusBadge from '../components/VendorBillStatusBadge';
 import VendorBillSummaryCards from '../components/VendorBillSummaryCards';
 import useVendorBillList from '../hooks/useVendorBillList';
+import { usePermission } from '../../../hooks/usePermission';
 
 const VendorBillList = () => {
     const navigate = useNavigate();
+    const { can } = usePermission();
+    const canCreate = can('vendor-bills', 'create');
+    const canUpdate = can('vendor-bills', 'update');
+    const canDelete = can('vendor-bills', 'delete');
+    const canCreatePayment = can('payments', 'create');
     const {
         page,
         setPage,
@@ -84,14 +90,16 @@ const VendorBillList = () => {
                         </div>
 
                         <div className="d-flex align-items-center gap-2">
-                            <Link
-                                to="/purchase/vendor-bills/create"
-                                className="btn btn-primary btn-sm px-3.5 py-1.5 d-flex align-items-center shadow-sm"
-                                style={{ fontSize: '0.84rem', fontWeight: 600, borderRadius: '8px' }}
-                            >
-                                <FaPlus size={12} style={{ marginRight: '0.45rem' }} />
-                                <span>Create Bill</span>
-                            </Link>
+                            {canCreate && (
+                                <Link
+                                    to="/purchase/vendor-bills/create"
+                                    className="btn btn-primary btn-sm px-3.5 py-1.5 d-flex align-items-center shadow-sm"
+                                    style={{ fontSize: '0.84rem', fontWeight: 600, borderRadius: '8px' }}
+                                >
+                                    <FaPlus size={12} style={{ marginRight: '0.45rem' }} />
+                                    <span>Create Bill</span>
+                                </Link>
+                            )}
                         </div>
                     </div>
                 </Card.Body>
@@ -329,16 +337,18 @@ const VendorBillList = () => {
                                                     </Link>
 
                                                     {/* Edit */}
-                                                    <Link
-                                                        to={`/purchase/vendor-bills/${bill.id}/edit`}
-                                                        className="btn btn-sm btn-outline-secondary p-1 rounded"
-                                                        title="Edit Bill"
-                                                    >
-                                                        <FaEdit size={13} />
-                                                    </Link>
+                                                    {canUpdate && (
+                                                        <Link
+                                                            to={`/purchase/vendor-bills/${bill.id}/edit`}
+                                                            className="btn btn-sm btn-outline-secondary p-1 rounded"
+                                                            title="Edit Bill"
+                                                        >
+                                                            <FaEdit size={13} />
+                                                        </Link>
+                                                    )}
 
                                                     {/* Pay Now shortcut if unpaid/partial */}
-                                                    {balance > 0 && (
+                                                    {balance > 0 && canCreatePayment && (
                                                         <Button
                                                             variant="outline-success"
                                                             size="sm"
@@ -351,16 +361,18 @@ const VendorBillList = () => {
                                                     )}
 
                                                     {/* Delete */}
-                                                    <Button
-                                                        variant="outline-danger"
-                                                        size="sm"
-                                                        className="p-1 rounded"
-                                                        title="Delete Bill"
-                                                        disabled={isDeleting}
-                                                        onClick={() => handleDelete(bill)}
-                                                    >
-                                                        <FaTrashAlt size={13} />
-                                                    </Button>
+                                                    {canDelete && (
+                                                        <Button
+                                                            variant="outline-danger"
+                                                            size="sm"
+                                                            className="p-1 rounded"
+                                                            title="Delete Bill"
+                                                            disabled={isDeleting}
+                                                            onClick={() => handleDelete(bill)}
+                                                        >
+                                                            <FaTrashAlt size={13} />
+                                                        </Button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>

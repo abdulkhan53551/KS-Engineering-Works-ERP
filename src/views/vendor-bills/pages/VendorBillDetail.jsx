@@ -33,8 +33,13 @@ import moment from 'moment';
 import VendorBillStatusBadge from '../components/VendorBillStatusBadge';
 import AttachmentManager from '../../../components/attachments/AttachmentManager';
 import useVendorBillDetail from '../hooks/useVendorBillDetail';
+import { usePermission } from '../../../hooks/usePermission';
 
 const VendorBillDetail = () => {
+    const { can } = usePermission();
+    const canUpdate = can('vendor-bills', 'update');
+    const canDelete = can('vendor-bills', 'delete');
+    const canCreatePayment = can('payments', 'create');
     const {
         id,
         navigate,
@@ -134,7 +139,7 @@ const VendorBillDetail = () => {
 
                             {/* Top Action Buttons with comfortable logo-to-label spacing */}
                             <div className="d-flex align-items-center gap-2">
-                                {balance > 0 && (
+                                {balance > 0 && canCreatePayment && (
                                     <Button
                                         variant="success"
                                         size="sm"
@@ -148,28 +153,32 @@ const VendorBillDetail = () => {
                                     </Button>
                                 )}
 
-                                <Link
-                                    to={`/purchase/vendor-bills/${id}/edit`}
-                                    className="btn btn-outline-primary btn-sm d-flex align-items-center shadow-sm fw-semibold"
-                                    style={{ fontSize: '0.84rem', padding: '0.42rem 0.95rem', borderRadius: '6px' }}
-                                    title="Edit bill details"
-                                >
-                                    <FaEdit size={13} style={{ marginRight: '0.5rem' }} />
-                                    <span>Edit Bill</span>
-                                </Link>
+                                {canUpdate && (
+                                    <Link
+                                        to={`/purchase/vendor-bills/${id}/edit`}
+                                        className="btn btn-outline-primary btn-sm d-flex align-items-center shadow-sm fw-semibold"
+                                        style={{ fontSize: '0.84rem', padding: '0.42rem 0.95rem', borderRadius: '6px' }}
+                                        title="Edit bill details"
+                                    >
+                                        <FaEdit size={13} style={{ marginRight: '0.5rem' }} />
+                                        <span>Edit Bill</span>
+                                    </Link>
+                                )}
 
-                                <Button
-                                    variant="outline-danger"
-                                    size="sm"
-                                    className="d-flex align-items-center shadow-sm fw-semibold"
-                                    style={{ fontSize: '0.84rem', padding: '0.42rem 0.95rem', borderRadius: '6px' }}
-                                    disabled={isDeleting}
-                                    onClick={handleDelete}
-                                    title="Delete vendor bill"
-                                >
-                                    <FaTrashAlt size={12} style={{ marginRight: '0.5rem' }} />
-                                    <span>Delete</span>
-                                </Button>
+                                {canDelete && (
+                                    <Button
+                                        variant="outline-danger"
+                                        size="sm"
+                                        className="d-flex align-items-center shadow-sm fw-semibold"
+                                        style={{ fontSize: '0.84rem', padding: '0.42rem 0.95rem', borderRadius: '6px' }}
+                                        disabled={isDeleting}
+                                        onClick={handleDelete}
+                                        title="Delete vendor bill"
+                                    >
+                                        <FaTrashAlt size={12} style={{ marginRight: '0.5rem' }} />
+                                        <span>Delete</span>
+                                    </Button>
+                                )}
                             </div>
                         </div>
                     </Card.Body>

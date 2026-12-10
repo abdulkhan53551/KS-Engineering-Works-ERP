@@ -42,12 +42,18 @@ import { useListPagination, useRowSelection, usePageClamping } from '../../../ho
 import useTrashActions from '../../../hooks/useTrashActions';
 import useBranchAction from '../../../hooks/useBranchAction';
 import TableActionMenu, { useTableActionMenu } from '../../../components/common/TableActionMenu';
+import { usePermission } from '../../../hooks/usePermission';
 
 // Import modern invoice styling system for 100% unified enterprise UI
 import '../../invoice/pages/invoice-list-modern.scss';
 import '../../invoice/pages/invoice.scss';
 
 const PurchaseOrderList = () => {
+    const { can } = usePermission();
+    const canCreate = can('purchase-orders', 'create');
+    const canUpdate = can('purchase-orders', 'update');
+    const canDelete = can('purchase-orders', 'delete');
+    const canCreateInvoice = can('invoices', 'create');
     // Multi-branch context modal
     const { navigateWithBranch, BranchModal } = useBranchAction();
 
@@ -370,13 +376,15 @@ const PurchaseOrderList = () => {
                             </div>
 
                             <div className="d-flex align-items-center gap-2.5 flex-wrap">
-                                <TrashTabFilter
-                                    isTrash={isTrash}
-                                    onTabChange={handleTabChange}
-                                    activeCount={!isTrash ? totalItems : undefined}
-                                    trashCount={isTrash ? totalItems : undefined}
-                                />
-                                {!isTrash && (
+                                {canDelete && (
+                                    <TrashTabFilter
+                                        isTrash={isTrash}
+                                        onTabChange={handleTabChange}
+                                        activeCount={!isTrash ? totalItems : undefined}
+                                        trashCount={isTrash ? totalItems : undefined}
+                                    />
+                                )}
+                                {!isTrash && canCreate && (
                                     <Button
                                         type="button"
                                         variant="primary"
@@ -392,29 +400,31 @@ const PurchaseOrderList = () => {
                         </Card.Header>
 
                         {/* Bulk Actions Bar */}
-                        <BulkActionBar
-                            selectedCount={selectedCount}
-                            isTrash={isTrash}
-                            onBulkDelete={() =>
-                                confirmBulkSoftDelete(selectedCount, () => {
-                                    bulkDeletePurchaseOrders({ ids: selectedIds, isPermanentDelete: false });
-                                    handleDeselectAll();
-                                })
-                            }
-                            onBulkPermanentDelete={() =>
-                                confirmBulkPermanentDelete(selectedCount, () => {
-                                    bulkDeletePurchaseOrders({ ids: selectedIds, isPermanentDelete: true });
-                                    handleDeselectAll();
-                                })
-                            }
-                            onBulkRestore={() =>
-                                confirmBulkRestore(selectedCount, () => {
-                                    bulkRestorePurchaseOrders({ ids: selectedIds });
-                                    handleDeselectAll();
-                                })
-                            }
-                            onDeselectAll={handleDeselectAll}
-                        />
+                        {canDelete && (
+                            <BulkActionBar
+                                selectedCount={selectedCount}
+                                isTrash={isTrash}
+                                onBulkDelete={() =>
+                                    confirmBulkSoftDelete(selectedCount, () => {
+                                        bulkDeletePurchaseOrders({ ids: selectedIds, isPermanentDelete: false });
+                                        handleDeselectAll();
+                                    })
+                                }
+                                onBulkPermanentDelete={() =>
+                                    confirmBulkPermanentDelete(selectedCount, () => {
+                                        bulkDeletePurchaseOrders({ ids: selectedIds, isPermanentDelete: true });
+                                        handleDeselectAll();
+                                    })
+                                }
+                                onBulkRestore={() =>
+                                    confirmBulkRestore(selectedCount, () => {
+                                        bulkRestorePurchaseOrders({ ids: selectedIds });
+                                        handleDeselectAll();
+                                    })
+                                }
+                                onDeselectAll={handleDeselectAll}
+                            />
+                        )}
 
                         {/* Controls & Filter Toolbar */}
                         <Card.Body className="px-0">
@@ -970,7 +980,7 @@ const PurchaseOrderList = () => {
                                                         <p className="small text-muted mb-3">
                                                             {search ? 'No purchase orders match your search query.' : isTrash ? 'The Recycle Bin is currently empty.' : 'Start by recording customer inward work orders and contracts.'}
                                                         </p>
-                                                        {!isTrash && (
+                                                        {!isTrash && canCreate && (
                                                             <Button
                                                                 variant="primary"
                                                                 size="sm"
@@ -1010,13 +1020,17 @@ const PurchaseOrderList = () => {
 
                                                         {/* PO Number */}
                                                         <td style={{ padding: '0.65rem 0.6rem' }}>
-                                                            <Link
-                                                                to={`/purchase/purchase-order/${item.poId}/edit`}
-                                                                className="invoice-no-link"
-                                                                title="View / Edit Purchase Order"
-                                                            >
-                                                                #{item.poNo}
-                                                            </Link>
+                                                            {canUpdate ? (
+                                                                <Link
+                                                                    to={`/purchase/purchase-order/${item.poId}/edit`}
+                                                                    className="invoice-no-link"
+                                                                    title="View / Edit Purchase Order"
+                                                                >
+                                                                    #{item.poNo}
+                                                                </Link>
+                                                            ) : (
+                                                                <span className="invoice-no-link">#{item.poNo}</span>
+                                                            )}
                                                         </td>
 
                                                         {/* Date & Due Date */}
@@ -1159,30 +1173,32 @@ const PurchaseOrderList = () => {
                                                         {/* Action Column */}
                                                         <td className="text-center" style={{ padding: '0.65rem 0.6rem' }}>
                                                             {isTrash ? (
-                                                                <div className="action-btn-group d-flex justify-content-center align-items-center gap-1">
-                                                                    <Button
-                                                                        variant="light"
-                                                                        size="sm"
-                                                                        className="btn-action-restore"
-                                                                        title="Restore PO"
-                                                                        onClick={() => confirmRestore(`Purchase Order "${item.poNo}"`, () => restorePurchaseOrder(item.poId))}
-                                                                    >
-                                                                        <FaUndo size={11} className="text-success" />
-                                                                    </Button>
-                                                                    <Button
-                                                                        variant="light"
-                                                                        size="sm"
-                                                                        className="btn-action-trash"
-                                                                        title="Delete Permanently"
-                                                                        onClick={() => confirmPermanentDelete(`Purchase Order "${item.poNo}"`, () => deletePurchaseOrder({ id: item.poId, isPermanentDelete: true }))}
-                                                                    >
-                                                                        <FaTrash size={11} className="text-danger" />
-                                                                    </Button>
-                                                                </div>
+                                                                canDelete ? (
+                                                                    <div className="action-btn-group d-flex justify-content-center align-items-center gap-1">
+                                                                        <Button
+                                                                            variant="light"
+                                                                            size="sm"
+                                                                            className="btn-action-restore"
+                                                                            title="Restore PO"
+                                                                            onClick={() => confirmRestore(`Purchase Order "${item.poNo}"`, () => restorePurchaseOrder(item.poId))}
+                                                                        >
+                                                                            <FaUndo size={11} className="text-success" />
+                                                                        </Button>
+                                                                        <Button
+                                                                            variant="light"
+                                                                            size="sm"
+                                                                            className="btn-action-trash"
+                                                                            title="Delete Permanently"
+                                                                            onClick={() => confirmPermanentDelete(`Purchase Order "${item.poNo}"`, () => deletePurchaseOrder({ id: item.poId, isPermanentDelete: true }))}
+                                                                        >
+                                                                            <FaTrash size={11} className="text-danger" />
+                                                                        </Button>
+                                                                    </div>
+                                                                ) : null
                                                             ) : (
                                                                 <div className="d-flex align-items-center justify-content-center gap-1.5 action-btn-group">
                                                                     {/* Primary Action Button */}
-                                                                    {!isCompleted ? (
+                                                                    {!isCompleted && canCreateInvoice ? (
                                                                         <Button
                                                                             size="sm"
                                                                             className="btn-action-primary-pay d-flex align-items-center gap-1"
@@ -1192,7 +1208,7 @@ const PurchaseOrderList = () => {
                                                                             <FaFileInvoice size={12} />
                                                                             <span>Invoice</span>
                                                                         </Button>
-                                                                    ) : (
+                                                                    ) : canUpdate ? (
                                                                         <Button
                                                                             as={Link}
                                                                             to={`/purchase/purchase-order/${item.poId}/edit`}
@@ -1203,14 +1219,16 @@ const PurchaseOrderList = () => {
                                                                         >
                                                                             <FaEye size={11} className="text-secondary" />
                                                                         </Button>
-                                                                    )}
+                                                                    ) : null}
 
                                                                     {/* Secondary Actions 3-Dots Button */}
-                                                                    <TableActionMenu.Trigger
-                                                                        isActive={isActionMenuOpen(item.poId)}
-                                                                        id={`po-actions-${item.poId}`}
-                                                                        onClick={(e) => toggleMenu(item.poId, item, e.currentTarget)}
-                                                                    />
+                                                                    {((!isCompleted && canCreateInvoice) || canUpdate || canDelete) && (
+                                                                        <TableActionMenu.Trigger
+                                                                            isActive={isActionMenuOpen(item.poId)}
+                                                                            id={`po-actions-${item.poId}`}
+                                                                            onClick={(e) => toggleMenu(item.poId, item, e.currentTarget)}
+                                                                        />
+                                                                    )}
                                                                 </div>
                                                             )}
                                                         </td>
@@ -1250,7 +1268,7 @@ const PurchaseOrderList = () => {
 
                     return (
                         <>
-                            {!isCompleted && (
+                            {!isCompleted && canCreateInvoice && (
                                 <Dropdown.Item
                                     className="d-flex align-items-center gap-2 text-primary fw-semibold"
                                     onClick={() => navigateWithBranch(`/sales/invoice/create?fromPoId=${item.poId}`, 'Select Branch for Invoice')}
@@ -1260,24 +1278,30 @@ const PurchaseOrderList = () => {
                                 </Dropdown.Item>
                             )}
 
-                            <Dropdown.Item
-                                as={Link}
-                                to={`/purchase/purchase-order/${item.poId}/edit`}
-                                className="d-flex align-items-center gap-2"
-                            >
-                                <FaPen size={12} className="text-muted" />
-                                <span>Edit Purchase Order</span>
-                            </Dropdown.Item>
+                            {canUpdate && (
+                                <Dropdown.Item
+                                    as={Link}
+                                    to={`/purchase/purchase-order/${item.poId}/edit`}
+                                    className="d-flex align-items-center gap-2"
+                                >
+                                    <FaPen size={12} className="text-muted" />
+                                    <span>Edit Purchase Order</span>
+                                </Dropdown.Item>
+                            )}
 
-                            <Dropdown.Divider className="my-1" />
+                            {canDelete && (
+                                <>
+                                    {((!isCompleted && canCreateInvoice) || canUpdate) && <Dropdown.Divider className="my-1" />}
 
-                            <Dropdown.Item
-                                className="d-flex align-items-center gap-2 text-danger"
-                                onClick={() => confirmSoftDelete(`Purchase Order "${item.poNo}"`, () => deletePurchaseOrder({ id: item.poId, isPermanentDelete: false }))}
-                            >
-                                <FaTrash size={12} className="text-danger" />
-                                <span>Move to Recycle Bin</span>
-                            </Dropdown.Item>
+                                    <Dropdown.Item
+                                        className="d-flex align-items-center gap-2 text-danger"
+                                        onClick={() => confirmSoftDelete(`Purchase Order "${item.poNo}"`, () => deletePurchaseOrder({ id: item.poId, isPermanentDelete: false }))}
+                                    >
+                                        <FaTrash size={12} className="text-danger" />
+                                        <span>Move to Recycle Bin</span>
+                                    </Dropdown.Item>
+                                </>
+                            )}
                         </>
                     );
                 }}
