@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Row, Col, Form, Card, FormCheck, Button, Badge, Spinner } from 'react-bootstrap';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import Flatpickr from "react-flatpickr";
@@ -7,7 +7,7 @@ import { joiResolver } from '@hookform/resolvers/joi';
 import useHandleSubmit from '../hooks/useHandleSubmit';
 import SubmitButton from '../../../components/SubmitButton';
 import QuickPaymentModal from '../../payments/components/modals/QuickPaymentModal';
-import { useGetInvoiceChallanById } from '../../invoice-challan/hooks/useApi';
+import useInvoiceSourceConversion from '../hooks/useInvoiceSourceConversion';
 import { useActiveFirmSettings, useHydrateModuleDefaults } from '../../settings/hooks/useSettings';
 import {
    FaRegCalendarAlt,
@@ -120,6 +120,7 @@ const InvoiceForm = ({ mode }) => {
    const { id: invoiceId } = useParams();
    const [searchParams] = useSearchParams();
    const fromChallanId = searchParams.get('fromChallanId');
+   const fromPoId = searchParams.get('fromPoId');
    const navigate = useNavigate();
    const isEditMode = !!(mode === 'edit');
 
@@ -127,8 +128,6 @@ const InvoiceForm = ({ mode }) => {
 
    const { firmSettings } = useActiveFirmSettings();
    const autoRoundOffEnabled = firmSettings?.defaults?.invoice?.autoRoundOff !== false;
-
-   const { data: sourceChallan } = useGetInvoiceChallanById(fromChallanId ? Number(fromChallanId) : 0);
 
    const [recordPaymentOnSave, setRecordPaymentOnSave] = useState(false);
    const [createdInvoiceForPayment, setCreatedInvoiceForPayment] = useState(null);
@@ -301,56 +300,6 @@ const InvoiceForm = ({ mode }) => {
       }
    });
 
-   // Conversion from existing Delivery Challan
-   useEffect(() => {
-      if (!isEditMode && fromChallanId && sourceChallan && Object.keys(sourceChallan).length > 0) {
-         setValue('challanIds', [Number(fromChallanId)], { shouldDirty: true, shouldValidate: true });
-         setValue('hasChallan', true, { shouldDirty: true, shouldValidate: true });
-
-         if (sourceChallan.partyId || sourceChallan.party_id) {
-            setValue('partyId', Number(sourceChallan.partyId || sourceChallan.party_id), { shouldDirty: true, shouldValidate: true });
-         }
-         if (sourceChallan.customerName || sourceChallan.customer_name) {
-            setValue('customerName', sourceChallan.customerName || sourceChallan.customer_name, { shouldDirty: true, shouldValidate: true });
-         }
-
-         if (Array.isArray(sourceChallan.items) && sourceChallan.items.length > 0) {
-            const currentItems = getValues('items') || [];
-            const isDefaultSingleRow = currentItems.length === 1 && !currentItems[0].itemName && !currentItems[0].rate;
-            if (isDefaultSingleRow) {
-               const convertedItems = sourceChallan.items.map(it => {
-                  const qty = Number(it.qty) || 1;
-                  const rate = Number(it.rate) || 0;
-                  const taxable = Number((qty * rate).toFixed(2));
-                  const taxRate = 18;
-                  const taxAmount = Number(((taxable * taxRate) / 100).toFixed(2));
-                  const total = Number((taxable + taxAmount).toFixed(2));
-
-                  return {
-                     productId: it.productId || it.product_id || null,
-                     itemName: it.itemName || it.item_name || '',
-                     description: it.description || '',
-                     hsnSacCode: it.hsnSacCode || it.hsn_sac_code || '',
-                     qty,
-                     itemUnitId: 1,
-                     rate,
-                     discountPercent: 0,
-                     discountAmount: 0,
-                     subTotal: taxable,
-                     taxableAmount: taxable,
-                     gstSlabId: 3,
-                     taxRate,
-                     cgst: Number((taxAmount / 2).toFixed(2)),
-                     sgst: Number((taxAmount / 2).toFixed(2)),
-                     igst: 0,
-                     total
-                  };
-               });
-               setValue('items', convertedItems, { shouldDirty: true, shouldValidate: true });
-            }
-         }
-      }
-   }, [fromChallanId, sourceChallan, isEditMode, setValue, getValues]);
    const { lastEditedFieldRef, isInterState, placeOfSupplyCode } = useInvoiceCalculation({
       control,
       setValue,
@@ -362,8 +311,29 @@ const InvoiceForm = ({ mode }) => {
       autoRoundOffEnabled: !isEditMode ? autoRoundOffEnabled : true
    });
 
-   // 5. Linked Document Modules (Challan, PO, E-Way Bill)
-   const { activeModule, moduleData, fetchModuleFun, openModule, closeModule, updateModuleData, submitModule, getDocumentLabel, activeSelectedIds, handleRemoveLinkedDoc, currentChallanIds, currentPoIds, currentEwayBillIds } = useAccountingDocumentModules({ invoiceId, setValue, control });
+   // 5. Linked Document Modules (Challan, PO, E-Way Bill) & Source Document Conversion
+   const moduleConfirmRef = useRef(null);
+   const { activeModule, moduleData, fetchModuleFun, openModule, closeModule, updateModuleData, submitModule, syncLinkedDocuments, getDocumentLabel, activeSelectedIds, handleRemoveLinkedDoc, currentChallanIds, currentPoIds, currentEwayBillIds } = useAccountingDocumentModules({
+      invoiceId,
+      setValue,
+      control,
+      onModuleConfirm: (...args) => moduleConfirmRef.current?.(...args)
+   });
+
+   const { sourceChallan, sourcePo, handleModuleConfirm } = useInvoiceSourceConversion({
+      isEditMode,
+      fromChallanId,
+      fromPoId,
+      setValue,
+      getValues,
+      handlePartySelect,
+      productUnit,
+      gstSlab,
+      billingStates,
+      lastEditedFieldRef,
+      syncLinkedDocuments
+   });
+   moduleConfirmRef.current = handleModuleConfirm;
 
    // Amount in words
    const amountInWords = useMemo(() => {
@@ -477,6 +447,19 @@ const InvoiceForm = ({ mode }) => {
                                     </span>
                                  </div>
                                  <Badge bg="primary" className="px-2.5 py-1">Challan Linked</Badge>
+                              </div>
+                           )}
+
+                           {/* Purchase Order Conversion Notice */}
+                           {!isEditMode && fromPoId && (
+                              <div className="alert alert-success py-2.5 px-3 mb-4 d-flex align-items-center justify-content-between rounded-3 border border-success-subtle shadow-xs">
+                                 <div className="d-flex align-items-center gap-2">
+                                    <FaShoppingCart className="text-success" size={16} />
+                                    <span className="small">
+                                       Converting Purchase Order <strong>#{sourcePo?.poNo || fromPoId}</strong> into a Sales Invoice. Customer, remaining line items, and PO link have been loaded.
+                                    </span>
+                                 </div>
+                                 <Badge bg="success" className="px-2.5 py-1">PO Linked</Badge>
                               </div>
                            )}
 

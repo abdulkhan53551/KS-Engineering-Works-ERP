@@ -466,14 +466,18 @@ export const useUnmappedInvoiceChallanByInvoiceId = (id = 0, partyId = null, opt
     });
 }
 
-// Get unmapped purchase order by invoice id
-export const useUnmappedPurchaseOrderByInvoiceId = (id = 0, options = {}) => {
+// Get unmapped purchase order by invoice id (scoped optionally by party)
+export const useUnmappedPurchaseOrderByInvoiceId = (id = 0, partyId = null, options = {}) => {
+    const actualPartyId = (typeof partyId === 'object' && partyId !== null) ? null : partyId;
+    const actualOptions = (typeof partyId === 'object' && partyId !== null) ? partyId : options;
+    const safeId = id || 0;
+
     return useQuery({
-        queryKey: ["unmappedPurchaseOrder", id],
-        queryFn: () => getUnmappedPurchaseOrderByInvoiceId(id),
+        queryKey: ["unmappedPurchaseOrder", safeId, actualPartyId],
+        queryFn: () => getUnmappedPurchaseOrderByInvoiceId(safeId, actualPartyId),
         staleTime: 5 * 60 * 1000,
         refetchOnMount: true,
-        ...options,
+        ...actualOptions,
         select: (result) => {
             const structuredData = result?.data?.map(item => ({
                 documentId: item.poId,

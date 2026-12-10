@@ -25,7 +25,7 @@ const ProformaItemsTable = ({
                             <th style={{ width: '130px' }} className="py-2.5">Drawing No</th>
                             <th style={{ width: '100px' }} className="py-2.5">HSN/SAC</th>
                             <th style={{ width: '90px' }} className="text-end py-2.5">Qty <span className="text-danger">*</span></th>
-                            <th style={{ width: '90px' }} className="py-2.5">Unit</th>
+                            <th style={{ width: '90px' }} className="py-2.5">UQC</th>
                             <th style={{ width: '110px' }} className="text-end py-2.5">Rate (₹) <span className="text-danger">*</span></th>
                             <th style={{ width: '85px' }} className="text-end py-2.5">Disc %</th>
                             <th style={{ width: '110px' }} className="text-end py-2.5">Taxable (₹)</th>

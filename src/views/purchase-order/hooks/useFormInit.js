@@ -1,6 +1,38 @@
 import { useEffect } from "react";
 
 /**
+ * Calculates auto round-off and detects whether stored PO round-off was set manually.
+ */
+export const calculatePoRoundOffInfo = (purchaseOrder = {}) => {
+    let computedTaxable = 0;
+    let computedTaxes = 0;
+
+    if (Array.isArray(purchaseOrder.items) && purchaseOrder.items.length > 0) {
+        purchaseOrder.items.forEach(item => {
+            computedTaxable += Number(item.taxableAmount || 0);
+            computedTaxes += Number(item.cgst || 0) + Number(item.sgst || 0) + Number(item.igst || 0);
+        });
+    } else {
+        computedTaxable = Number(purchaseOrder.taxableAmount || 0);
+        computedTaxes = Number(purchaseOrder.cgst || 0) + Number(purchaseOrder.sgst || 0) + Number(purchaseOrder.igst || 0);
+    }
+
+    const other = Number(purchaseOrder.other || 0);
+    const totalBeforeRound = computedTaxable + computedTaxes + other;
+    const autoRoundedTotal = Math.round(totalBeforeRound);
+    const autoRoundOff = Number((autoRoundedTotal - totalBeforeRound).toFixed(2));
+    const backendRoundOff = Number(Number(purchaseOrder.roundOff || 0).toFixed(2));
+    const isRoundOffManual = backendRoundOff.toFixed(2) !== autoRoundOff.toFixed(2);
+
+    return {
+        roundOff: isRoundOffManual ? backendRoundOff : autoRoundOff,
+        isRoundOffManual,
+        autoRoundOff,
+        backendRoundOff
+    };
+};
+
+/**
  * Custom hook to hydrate Customer Purchase Order form in Edit mode.
  * In Create mode, React Hook Form's defaultValues handles 0-lag initial state
  * with zero redundant re-renders or infinite loops.
@@ -11,6 +43,8 @@ const useFormInit = (props) => {
     // Prefill form in edit mode when existing record is fetched
     useEffect(() => {
         if (purchaseOrder && isEditMode && Object.keys(purchaseOrder).length > 0) {
+            const { roundOff, isRoundOffManual } = calculatePoRoundOffInfo(purchaseOrder);
+
             reset({
                 firmBranchId: purchaseOrder.firmBranchId ?? null,
                 partyId: purchaseOrder.partyId ?? null,
@@ -18,12 +52,20 @@ const useFormInit = (props) => {
                 poNo: purchaseOrder.poNo ?? '',
                 poDate: purchaseOrder.poDate ? new Date(purchaseOrder.poDate) : new Date(),
                 customerName: purchaseOrder.customerName ?? '',
+                customerGstin: purchaseOrder.customerGstin ?? purchaseOrder.partyBranchGstin ?? purchaseOrder.partyGstin ?? '',
                 billingAddress: purchaseOrder.billingAddress ?? '',
                 deliveryAddress: purchaseOrder.deliveryAddress ?? '',
                 deliveryDueDate: purchaseOrder.deliveryDueDate ? new Date(purchaseOrder.deliveryDueDate) : null,
                 validUntil: purchaseOrder.validUntil ? new Date(purchaseOrder.validUntil) : null,
                 paymentTerms: purchaseOrder.paymentTerms ?? '',
                 advancePercentage: Number(purchaseOrder.advancePercentage) || 0,
+                cgst: Number(purchaseOrder.cgst) || 0,
+                sgst: Number(purchaseOrder.sgst) || 0,
+                igst: Number(purchaseOrder.igst) || 0,
+                other: Number(purchaseOrder.other) || 0,
+                roundOff,
+                roundOffManual: isRoundOffManual,
+                isInterState: Boolean(purchaseOrder.isInterState),
                 status: purchaseOrder.status ?? 'OPEN',
                 notes: purchaseOrder.notes ?? '',
                 items: Array.isArray(purchaseOrder.items) && purchaseOrder.items.length > 0

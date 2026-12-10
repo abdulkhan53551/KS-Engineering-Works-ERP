@@ -57,7 +57,7 @@ export default function InvoiceItemsTable({ productUnit, gstSlab, lastEditedFiel
                                 Qty <span className="text-danger">*</span>
                             </th>
                             <th style={{ width: '110px', minWidth: '95px' }} className="py-2 text-center">
-                                Unit <span className="text-danger">*</span>
+                                UQC <span className="text-danger">*</span>
                             </th>
                             <th style={{ width: '135px', minWidth: '120px' }} className="py-2 text-end pe-2">
                                 Rate (₹) <span className="text-danger">*</span>

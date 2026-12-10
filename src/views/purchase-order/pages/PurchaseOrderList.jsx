@@ -223,8 +223,6 @@ const PurchaseOrderList = () => {
 
     return (
         <>
-            {BranchModal}
-
             <Row>
                 <Col sm="12">
                     {/* Executive Financial KPI Cards */}

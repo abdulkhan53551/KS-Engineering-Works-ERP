@@ -1,5 +1,4 @@
-import React, { useMemo } from 'react';
-import { Row, Col, Form, Card, Button, Table, Badge } from 'react-bootstrap';
+import { Row, Col, Form, Card, Button } from 'react-bootstrap';
 import { useParams, useNavigate } from 'react-router-dom';
 import Flatpickr from "react-flatpickr";
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -8,31 +7,25 @@ import { usePurchaseOrderById } from '../hooks/useApi';
 import useHandleSubmit from '../hooks/useHandleSubmit';
 import useFormInit from '../hooks/useFormInit';
 import usePoPartySync from '../hooks/usePoPartySync';
+import usePoTaxRegime from '../hooks/usePoTaxRegime';
 import usePoItems from '../hooks/usePoItems';
+import PoItemsTable from '../components/PoItemsTable';
+import PoSummarySection from '../components/PoSummarySection';
 import { createPurchaseOrderValidationSchema, updatePurchaseOrderValidationSchema } from '../../../validation/purchaseOrder.validation';
 import SubmitButton from '../../../components/SubmitButton';
 import { selectOnFocusProps } from '../../../utilities/formHelpers';
 import {
    FaRegCalendarAlt,
-   FaBoxes,
-   FaPlus,
-   FaTrash,
    FaBuilding,
    FaArrowLeft,
    FaCopy,
    FaMapMarkerAlt,
    FaPaperclip,
-   FaInfoCircle,
    FaFileContract,
-   FaCoins,
-   FaMoneyBillWave,
-   FaTruck,
-   FaCheckCircle
+   FaTruck
 } from 'react-icons/fa';
 import AttachmentManager from '../../../components/attachments/AttachmentManager';
 import PartyAutocompleteInput from '../../invoice/components/PartyAutocompleteInput';
-import ProductAutocompleteInput from '../../products/components/ProductAutocompleteInput';
-import { numberToIndianRupeesWords } from '../../../utilities/numberToWords';
 
 // Import unified invoice styling system
 import '../../invoice/pages/invoice.scss';
@@ -62,6 +55,7 @@ const defaultFormValue = {
    poNo: '',
    poDate: new Date(),
    customerName: '',
+   customerGstin: '',
    partyId: null,
    partyBranchId: null,
    billingAddress: '',
@@ -70,6 +64,13 @@ const defaultFormValue = {
    validUntil: null,
    paymentTerms: '30 Days after Delivery',
    advancePercentage: 0,
+   cgst: 0,
+   sgst: 0,
+   igst: 0,
+   other: 0,
+   roundOff: 0,
+   roundOffManual: false,
+   isInterState: false,
    status: 'OPEN',
    notes: '',
    items: [
@@ -94,8 +95,9 @@ const PurchaseOrderForm = ({ mode }) => {
    });
 
    const watchedStatus = useWatch({ control, name: "status" });
+   const watchedPartyId = useWatch({ control, name: "partyId" });
    const watchedCustomerName = useWatch({ control, name: "customerName" });
-   const watchedAdvance = useWatch({ control, name: "advancePercentage" });
+   const isPartyLinked = Boolean(watchedPartyId);
 
    // 1. API Queries & Initial Form Hydration
    const { data: purchaseOrder = {} } = usePurchaseOrderById(poId);
@@ -117,7 +119,6 @@ const PurchaseOrderForm = ({ mode }) => {
       isLoadingBranches,
       handleSelectBillingBranch,
       handleSelectDeliveryBranch,
-      handleSelectBranch,
       handlePartySelect,
       handleClearParty,
       handleDetachParty
@@ -129,33 +130,54 @@ const PurchaseOrderForm = ({ mode }) => {
       isEditMode
    });
 
-   // 3. Business Logic Hook: Line Items, Calculations & Product Autocomplete
+   // 3. Business Logic Hook: Inter-State (IGST) vs Intra-State (CGST+SGST) Resolution
+   const {
+      autoRoundOffEnabled,
+      hasResolvedPartyTaxContext,
+      effectiveIsInterState,
+      setManualInterState
+   } = usePoTaxRegime({
+      control,
+      setValue,
+      isEditMode,
+      purchaseOrder,
+      partyBranches,
+      selectedBillingBranchId,
+      selectedDeliveryBranchId,
+      selectedBranchId,
+      selectedParty
+   });
+
+   // 4. Business Logic Hook: Line Items, Calculations & Product Autocomplete
    const {
       fields,
       productUnits,
       watchedItems,
       totalQty,
       subTotal,
-      taxAmount,
+      cgstTotal,
+      sgstTotal,
+      igstTotal,
+      otherAmount,
+      roundOff,
+      roundOffManual,
       totalAmount,
+      advancePercentage,
+      advanceAmount,
+      amountInWords,
       handleQtyOrRateChange,
       handleDuplicateRow,
       handleAddItem,
       handleProductSelect,
+      handleResetRoundOffToAuto,
       remove
-   } = usePoItems({ control, setValue, getValues });
-
-   // Amount in words
-   const amountInWords = useMemo(() => {
-      return numberToIndianRupeesWords(totalAmount || 0);
-   }, [totalAmount]);
-
-   // Calculate advance amount in rupees
-   const advanceAmount = useMemo(() => {
-      const pct = Number(watchedAdvance) || 0;
-      if (pct <= 0 || !totalAmount) return 0;
-      return Number(((totalAmount * pct) / 100).toFixed(2));
-   }, [watchedAdvance, totalAmount]);
+   } = usePoItems({
+      control,
+      setValue,
+      getValues,
+      isInterState: effectiveIsInterState,
+      autoRoundOffEnabled
+   });
 
    const handleBack = () => {
       if (window.history.length > 1) {
@@ -224,7 +246,6 @@ const PurchaseOrderForm = ({ mode }) => {
                            <SubmitButton
                               isLoading={createPurchaseOrderIsPending || updatePurchaseOrderIsPending}
                               isEditMode={isEditMode}
-                              label={isEditMode ? "Save Changes" : "Save Purchase Order"}
                            />
                         </div>
                      </Card.Header>
@@ -361,8 +382,8 @@ const PurchaseOrderForm = ({ mode }) => {
                            </div>
 
                            <Row className="g-3">
-                              {/* Customer Autocomplete */}
-                              <Col lg="12">
+                              {/* Customer Autocomplete & Optional GSTIN */}
+                              <Col lg="8" md="7">
                                  <PartyAutocompleteInput
                                     value={watchedCustomerName || ''}
                                     onChange={(e) => {
@@ -378,6 +399,35 @@ const PurchaseOrderForm = ({ mode }) => {
                                     label="Customer / Client Legal Name"
                                     required
                                  />
+                              </Col>
+                              <Col lg="4" md="5">
+                                 <Form.Floating className="custom-form-floating custom-form-floating-sm form-group mb-0">
+                                    <Form.Control
+                                       type="text"
+                                       id="customerGstin"
+                                       placeholder={isPartyLinked ? "Auto-linked from Party Master" : "Customer GSTIN (Optional)"}
+                                       maxLength={15}
+                                       readOnly={isPartyLinked}
+                                       tabIndex={isPartyLinked ? -1 : 0}
+                                       title={isPartyLinked ? "GSTIN is locked to the selected Party Master. Clear or edit Customer Name to enter manually." : "Enter 15-character Customer GSTIN (Optional)"}
+                                       className={`text-uppercase font-monospace ${isPartyLinked ? 'form-control-readonly-modern bg-light' : ''}`}
+                                       isInvalid={!!errors.customerGstin}
+                                       {...(!isPartyLinked ? selectOnFocusProps : {})}
+                                       {...register("customerGstin", {
+                                          onChange: (e) => {
+                                             if (isPartyLinked) return;
+                                             const upper = (e.target.value || '').toUpperCase();
+                                             setValue('customerGstin', upper, { shouldDirty: true });
+                                          }
+                                       })}
+                                    />
+                                    <Form.Label htmlFor="customerGstin">
+                                       {isPartyLinked ? 'Customer GSTIN (Party Linked)' : 'Customer GSTIN (Optional)'}
+                                    </Form.Label>
+                                    <Form.Control.Feedback type="invalid">
+                                       {errors.customerGstin?.message}
+                                    </Form.Control.Feedback>
+                                 </Form.Floating>
                               </Col>
 
                               {/* Customer Billing Address & Symmetrical Facility Selector */}
@@ -513,403 +563,46 @@ const PurchaseOrderForm = ({ mode }) => {
                         </div>
 
                         {/* SECTION 3: SCOPE OF WORK (LINE ITEMS) */}
-                        <div className="form-section-card">
-                           <div className="form-section-header">
-                              <div className="section-title-wrap">
-                                 <div className="section-icon-badge info">
-                                    <FaBoxes />
-                                 </div>
-                                 <div>
-                                    <h6 className="section-title">Ordered Scope & Technical Deliverables</h6>
-                                    <p className="section-subtitle">Scope descriptions, engineering drawings, quantities and contracted rates</p>
-                                 </div>
-                              </div>
-                           </div>
-
-                           <div className="invoice-items-wrapper">
-                              <div className="invoice-table-scroll-container">
-                                 <Table className="table-sortable align-middle mb-0" striped bordered hover>
-                                    <thead>
-                                       <tr className="invoice-table-header-row">
-                                          <th style={{ width: '42px', minWidth: '42px' }} className="py-2 text-center">#</th>
-                                          <th style={{ minWidth: '260px' }} className="py-2 text-start ps-3">
-                                             Item Name / Scope Description <span className="text-danger">*</span>
-                                          </th>
-                                          <th style={{ width: '105px', minWidth: '95px' }} className="py-2 text-center">HSN/SAC</th>
-                                          <th style={{ width: '90px', minWidth: '80px' }} className="py-2 text-end pe-2">
-                                             Qty <span className="text-danger">*</span>
-                                          </th>
-                                          {isEditMode && (
-                                             <th style={{ width: '100px', minWidth: '90px' }} className="py-2 text-center">Billed Qty</th>
-                                          )}
-                                          <th style={{ width: '110px', minWidth: '95px' }} className="py-2 text-center">
-                                             Unit <span className="text-danger">*</span>
-                                          </th>
-                                          <th style={{ width: '125px', minWidth: '115px' }} className="py-2 text-end pe-2">
-                                             Rate (₹) <span className="text-danger">*</span>
-                                          </th>
-                                          <th style={{ width: '125px', minWidth: '115px' }} className="py-2 text-end pe-2">
-                                             Sub Total (₹) <span className="th-badge-auto">Auto</span>
-                                          </th>
-                                          <th style={{ width: '90px', minWidth: '85px' }} className="py-2 text-center">
-                                             GST %
-                                          </th>
-                                          <th style={{ width: '135px', minWidth: '125px' }} className="py-2 text-end pe-3">
-                                             Total (₹) <span className="th-badge-calc">Total</span>
-                                          </th>
-                                          <th style={{ width: '65px', minWidth: '65px' }} className="py-2 text-center">Actions</th>
-                                       </tr>
-                                    </thead>
-                                    <tbody>
-                                       {fields.map((field, idx) => (
-                                          <tr key={field.id}>
-                                             <td className="text-center text-muted small fw-medium">{idx + 1}</td>
-                                             <td className="ps-2 pe-2">
-                                                <ProductAutocompleteInput
-                                                   value={watchedItems?.[idx]?.itemName || ''}
-                                                   onChange={(e) => {
-                                                      setValue(`items.${idx}.itemName`, e.target.value, { shouldValidate: true, shouldDirty: true });
-                                                      setValue(`items.${idx}.productId`, null, { shouldDirty: true });
-                                                   }}
-                                                   onClear={() => {
-                                                      setValue(`items.${idx}.productId`, null, { shouldDirty: true });
-                                                      setValue(`items.${idx}.itemName`, '', { shouldValidate: true, shouldDirty: true });
-                                                   }}
-                                                   onSelectProduct={(product) => handleProductSelect(idx, product)}
-                                                   placeholder="Search catalog or type custom item..."
-                                                   isInvalid={!!errors.items?.[idx]?.itemName}
-                                                   errorMessage={errors.items?.[idx]?.itemName?.message}
-                                                />
-                                                <Form.Control
-                                                   type="text"
-                                                   size="sm"
-                                                   className="mt-1 small text-muted border-dashed"
-                                                   placeholder="Drawing no / Technical specification..."
-                                                   {...register(`items.${idx}.description`)}
-                                                />
-                                             </td>
-                                             <td>
-                                                <Form.Control
-                                                   type="text"
-                                                   size="sm"
-                                                   className="text-center font-monospace"
-                                                   placeholder="e.g. 7308"
-                                                   {...selectOnFocusProps}
-                                                   {...register(`items.${idx}.hsnSacCode`)}
-                                                />
-                                             </td>
-                                             <td>
-                                                <Form.Control
-                                                   type="number"
-                                                   step="any"
-                                                   min="0.01"
-                                                   size="sm"
-                                                   className="text-end font-monospace fw-bold"
-                                                   isInvalid={!!errors.items?.[idx]?.qty}
-                                                   {...selectOnFocusProps}
-                                                   {...register(`items.${idx}.qty`, {
-                                                      onChange: () => handleQtyOrRateChange(idx)
-                                                   })}
-                                                />
-                                             </td>
-                                             {isEditMode && (
-                                                <td className="text-center align-middle">
-                                                   <div>
-                                                      <span
-                                                         className={`badge rounded-pill fw-semibold ${
-                                                            Number(watchedItems?.[idx]?.invoicedQty) >= Number(watchedItems?.[idx]?.qty)
-                                                               ? 'bg-success text-white'
-                                                               : Number(watchedItems?.[idx]?.invoicedQty) > 0
-                                                               ? 'bg-primary text-white'
-                                                               : 'bg-light text-muted border'
-                                                         }`}
-                                                         style={{ fontSize: '0.74rem', padding: '3px 8px' }}
-                                                         title={`Billed: ${Number(watchedItems?.[idx]?.invoicedQty || 0).toFixed(2)} / Ordered: ${Number(watchedItems?.[idx]?.qty || 0).toFixed(2)}`}
-                                                      >
-                                                         {Number(watchedItems?.[idx]?.invoicedQty || 0).toFixed(2)}
-                                                      </span>
-                                                      {Number(watchedItems?.[idx]?.invoicedQty) > 0 && Number(watchedItems?.[idx]?.invoicedQty) < Number(watchedItems?.[idx]?.qty) && (
-                                                         <div className="text-muted font-monospace" style={{ fontSize: '0.68rem', marginTop: '2px' }}>
-                                                            Bal: {(Number(watchedItems?.[idx]?.qty || 0) - Number(watchedItems?.[idx]?.invoicedQty || 0)).toFixed(2)}
-                                                         </div>
-                                                      )}
-                                                   </div>
-                                                </td>
-                                             )}
-                                             <td>
-                                                <Form.Select size="sm" className="text-center" {...register(`items.${idx}.unit`)}>
-                                                   {productUnits && productUnits.length > 0 ? (
-                                                      productUnits.map(u => (
-                                                         <option key={u.id || u.uqc} value={u.uqc}>
-                                                            {u.uqc} {u.description ? `(${u.description})` : ''}
-                                                         </option>
-                                                      ))
-                                                   ) : (
-                                                      <option value="Nos">Nos</option>
-                                                   )}
-                                                </Form.Select>
-                                             </td>
-                                             <td>
-                                                <Form.Control
-                                                   type="number"
-                                                   step="any"
-                                                   min="0"
-                                                   size="sm"
-                                                   className="text-end font-monospace"
-                                                   placeholder="0.00"
-                                                   {...selectOnFocusProps}
-                                                   {...register(`items.${idx}.rate`, {
-                                                      onChange: () => handleQtyOrRateChange(idx)
-                                                   })}
-                                                />
-                                             </td>
-                                             <td>
-                                                <Form.Control
-                                                   type="number"
-                                                   size="sm"
-                                                   readOnly
-                                                   className="text-end font-monospace bg-light"
-                                                   value={watchedItems?.[idx]?.taxableAmount ?? 0}
-                                                />
-                                             </td>
-                                             <td>
-                                                <Form.Select
-                                                   size="sm"
-                                                   className="text-center font-monospace"
-                                                   {...register(`items.${idx}.gstRate`, {
-                                                      onChange: () => handleQtyOrRateChange(idx)
-                                                   })}
-                                                >
-                                                   <option value="0">0%</option>
-                                                   <option value="5">5%</option>
-                                                   <option value="12">12%</option>
-                                                   <option value="18">18%</option>
-                                                   <option value="28">28%</option>
-                                                </Form.Select>
-                                             </td>
-                                             <td>
-                                                <Form.Control
-                                                   type="number"
-                                                   size="sm"
-                                                   readOnly
-                                                   className="text-end font-monospace fw-bold bg-light"
-                                                   value={watchedItems?.[idx]?.total ?? 0}
-                                                />
-                                             </td>
-                                             <td className="text-center">
-                                                <div className="d-flex align-items-center justify-content-center gap-1">
-                                                   <Button
-                                                      variant="link"
-                                                      size="sm"
-                                                      className="p-1 text-muted"
-                                                      title="Duplicate row"
-                                                      onClick={() => handleDuplicateRow(idx)}
-                                                   >
-                                                      <FaCopy size={12} />
-                                                   </Button>
-                                                   {fields.length > 1 && (
-                                                      <Button
-                                                         variant="link"
-                                                         size="sm"
-                                                         className="p-1 text-danger"
-                                                         title="Delete row"
-                                                         onClick={() => remove(idx)}
-                                                      >
-                                                         <FaTrash size={12} />
-                                                      </Button>
-                                                   )}
-                                                </div>
-                                             </td>
-                                          </tr>
-                                       ))}
-                                    </tbody>
-                                 </Table>
-                              </div>
-
-                              {/* Table Footer Action & Summary Toolbar matching InvoiceItemsTable */}
-                              <div className="invoice-table-footer-toolbar">
-                                 <div className="d-flex align-items-center gap-2">
-                                    <button
-                                       type="button"
-                                       className="btn-add-line-row"
-                                       onClick={handleAddItem}
-                                       title="Add line item to this purchase order"
-                                    >
-                                       <span className="btn-icon-wrap">
-                                          <FaPlus size={10} />
-                                       </span>
-                                       <span className="btn-text">Add Line Item</span>
-                                    </button>
-                                 </div>
-
-                                 <div className="table-footer-stats">
-                                    <div className="stat-pill" title="Total number of line items">
-                                       <span className="stat-label">Items:</span>
-                                       <span className="stat-value">{fields.length}</span>
-                                    </div>
-                                    <div className="stat-pill highlight" title="Sum of all ordered quantities">
-                                       <span className="stat-label">Total Qty:</span>
-                                       <span className="stat-value font-monospace">
-                                          {Number(totalQty).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                                       </span>
-                                    </div>
-                                 </div>
-                              </div>
-                           </div>
-                        </div>
+                        <PoItemsTable
+                           fields={fields}
+                           watchedItems={watchedItems}
+                           productUnits={productUnits}
+                           errors={errors}
+                           isEditMode={isEditMode}
+                           register={register}
+                           setValue={setValue}
+                           remove={remove}
+                           handleQtyOrRateChange={handleQtyOrRateChange}
+                           handleDuplicateRow={handleDuplicateRow}
+                           handleAddItem={handleAddItem}
+                           handleProductSelect={handleProductSelect}
+                           totalQty={totalQty}
+                           effectiveIsInterState={effectiveIsInterState}
+                           hasResolvedPartyTaxContext={hasResolvedPartyTaxContext}
+                           onToggleInterState={setManualInterState}
+                        />
 
                         {/* SECTION 4: COMMERCIAL TERMS & ACCOUNTING BREAKDOWN */}
-                        <div className="form-section-card">
-                           <div className="form-section-header">
-                              <div className="section-title-wrap">
-                                 <div className="section-icon-badge warning">
-                                    <FaCoins />
-                                 </div>
-                                 <div>
-                                    <h6 className="section-title">Commercial Terms & Accounting Summary</h6>
-                                    <p className="section-subtitle">Payment milestones, advance requirements, validity, and financial totals</p>
-                                 </div>
-                              </div>
-                           </div>
-
-                           <Row className="g-4">
-                              {/* Left Column: Commercial Milestones, Validity & Notes */}
-                              <Col lg="6">
-                                 <Row className="g-3">
-                                    <Col lg="6" md="6">
-                                       <Form.Floating className="custom-form-floating custom-form-floating-sm form-group mb-0">
-                                          <Form.Control
-                                             type="text"
-                                             id="paymentTerms"
-                                             placeholder="Payment Terms"
-                                             {...register("paymentTerms")}
-                                          />
-                                          <Form.Label htmlFor="paymentTerms">Payment Terms (e.g. 30 Days Net)</Form.Label>
-                                       </Form.Floating>
-                                    </Col>
-
-                                    <Col lg="6" md="6">
-                                       <Form.Floating className="custom-form-floating custom-form-floating-sm form-group mb-0">
-                                          <Form.Control
-                                             type="number"
-                                             step="any"
-                                             min="0"
-                                             max="100"
-                                             id="advancePercentage"
-                                             placeholder="Advance %"
-                                             className="font-monospace"
-                                             {...selectOnFocusProps}
-                                             {...register("advancePercentage")}
-                                          />
-                                          <Form.Label htmlFor="advancePercentage">Advance Required (%)</Form.Label>
-                                       </Form.Floating>
-                                    </Col>
-
-                                    <Col lg="12">
-                                       <Controller
-                                          name="validUntil"
-                                          control={control}
-                                          render={({ field, fieldState: { error } }) => (
-                                             <Form.Floating className={`custom-form-floating custom-form-floating-sm floating-date-field form-group mb-0 ${field.value ? 'has-value' : ''}`}>
-                                                <Flatpickr
-                                                   {...field}
-                                                   id="validUntil"
-                                                   value={field.value}
-                                                   onChange={(selectedDates) => field.onChange(selectedDates[0] || null)}
-                                                   options={DATE_PICKER_OPTIONS}
-                                                   className={`form-control flatpickrdate ${error ? "is-invalid" : ""}`}
-                                                   placeholder=" "
-                                                />
-                                                <Form.Label htmlFor="validUntil">
-                                                   Validity Window (Valid Until)
-                                                </Form.Label>
-                                                <FaRegCalendarAlt className="floating-date-icon" />
-                                                <Form.Control.Feedback type="invalid">
-                                                   {error?.message}
-                                                </Form.Control.Feedback>
-                                             </Form.Floating>
-                                          )}
-                                       />
-                                    </Col>
-
-                                    <Col lg="12">
-                                       <Form.Floating className="custom-form-floating custom-form-floating-sm form-group mb-0">
-                                          <Form.Control
-                                             as="textarea"
-                                             id="notes"
-                                             placeholder="Commercial Remarks"
-                                             style={{ minHeight: '80px' }}
-                                             {...register("notes")}
-                                          />
-                                          <Form.Label htmlFor="notes">Order Notes / Terms & Conditions</Form.Label>
-                                       </Form.Floating>
-                                    </Col>
-                                 </Row>
-
-                                 {/* Amount in Words Card matching InvoiceForm */}
-                                 <div className="amount-in-words-box mt-3">
-                                    <div className="words-label d-flex align-items-center gap-1">
-                                       <FaMoneyBillWave size={12} className="text-primary" /> Amount in Words
-                                    </div>
-                                    <div className="words-text">{amountInWords}</div>
-                                 </div>
-                              </Col>
-
-                              {/* Right Column: Structured ERP Accounting Summary Card matching InvoiceForm */}
-                              <Col lg="6">
-                                 <div className="invoice-summary-card">
-                                    <div className="summary-header">
-                                       <span>Order Value Breakdown</span>
-                                       <Badge bg="primary-subtle" text="primary" className="border border-primary-subtle">
-                                          GST Applicable
-                                       </Badge>
-                                    </div>
-
-                                    {/* Sub Total (Taxable Scope) */}
-                                    <div className="summary-row">
-                                       <span className="label">Taxable Scope Sub Total</span>
-                                       <span className="value">
-                                          ₹ {Number(subTotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                       </span>
-                                    </div>
-
-                                    {/* Taxable Amount Highlight */}
-                                    <div className="summary-row highlight">
-                                       <span className="label">Taxable Amount</span>
-                                       <span className="value">
-                                          ₹ {Number(subTotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                       </span>
-                                    </div>
-
-                                    {/* GST Total */}
-                                    <div className="summary-row">
-                                       <span className="label">GST Tax Total</span>
-                                       <span className="value">
-                                          + ₹ {Number(taxAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                       </span>
-                                    </div>
-
-                                    {/* Advance Payable if specified */}
-                                    {Number(watchedAdvance || 0) > 0 && (
-                                       <div className="summary-row text-primary">
-                                          <span className="label">Advance Required ({watchedAdvance}%)</span>
-                                          <span className="value font-monospace fw-bold">
-                                             ₹ {Number(advanceAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                          </span>
-                                       </div>
-                                    )}
-
-                                    {/* Grand Total Banner */}
-                                    <div className="grand-total-banner">
-                                       <div className="total-title">Total Contract Value</div>
-                                       <div className="total-amount">
-                                          ₹ {Number(totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                       </div>
-                                    </div>
-                                 </div>
-                              </Col>
-                           </Row>
-                        </div>
+                        <PoSummarySection
+                           control={control}
+                           register={register}
+                           setValue={setValue}
+                           datePickerOptions={DATE_PICKER_OPTIONS}
+                           autoRoundOffEnabled={autoRoundOffEnabled}
+                           roundOffManual={roundOffManual}
+                           handleResetRoundOffToAuto={handleResetRoundOffToAuto}
+                           effectiveIsInterState={effectiveIsInterState}
+                           subTotal={subTotal}
+                           cgstTotal={cgstTotal}
+                           sgstTotal={sgstTotal}
+                           igstTotal={igstTotal}
+                           otherAmount={otherAmount}
+                           roundOff={roundOff}
+                           advancePercentage={advancePercentage}
+                           advanceAmount={advanceAmount}
+                           totalAmount={totalAmount}
+                           amountInWords={amountInWords}
+                        />
 
                         {/* SECTION 5: PHYSICAL PO ATTACHMENTS & CONTRACT COPIES */}
                         <div className="form-section-card mb-0">

@@ -128,7 +128,7 @@ const InvoiceRow = ({
                     isInvalid={!!errors.items?.[index]?.itemUnitId}
                     {...register(`items.${index}.itemUnitId`)}
                 >
-                    <option value="">-- Unit --</option>
+                    <option value="">-- UQC --</option>
                     {productUnit.map((item) => (
                         <option key={item.id} value={item.id}>{item.uqc}</option>
                     ))}

@@ -548,7 +548,7 @@ const InvoiceChallan = ({ mode }) => {
                                           <th style={{ width: '110px', minWidth: '95px' }} className="py-2 text-end pe-2">
                                              Qty <span className="text-danger">*</span>
                                           </th>
-                                          <th style={{ width: '130px', minWidth: '110px' }} className="py-2 text-center">Unit</th>
+                                          <th style={{ width: '130px', minWidth: '110px' }} className="py-2 text-center">UQC</th>
                                           <th style={{ width: '135px', minWidth: '120px' }} className="py-2 text-end pe-2">Approx Rate (₹)</th>
                                           <th style={{ width: '135px', minWidth: '125px' }} className="py-2 text-end pe-2">
                                              Approx Total (₹) <span className="th-badge-auto">Auto</span>

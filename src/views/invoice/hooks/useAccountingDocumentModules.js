@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useCallback } from "react";
 import { useWatch } from "react-hook-form";
 import { useUnmappedEwayBillByInvoiceId, useUnmappedInvoiceChallanByInvoiceId, useUnmappedPurchaseOrderByInvoiceId } from "./useApi";
 import { useDeleteInvoiceChallan } from "../../invoice-challan/hooks/useApi";
@@ -17,7 +17,7 @@ const moduleToFlagKey = {
     ewayBill: 'hasEwayBill',
 };
 
-export default function useAccountingDocumentModules({ invoiceId, setValue, control }) {
+export default function useAccountingDocumentModules({ invoiceId, setValue, control, onModuleConfirm }) {
     const [moduleData, setModuleData] = useState({
         challan: [],
         purchaseOrder: [],
@@ -46,26 +46,31 @@ export default function useAccountingDocumentModules({ invoiceId, setValue, cont
     const handleRemoveLinkedDoc = (key, idToRemove) => {
         if (key === 'challan') {
             const updated = currentChallanIds.filter(id => id !== idToRemove);
+            selectedDocument.current = { ...selectedDocument.current, challan: updated };
             setValue('challanIds', updated, { shouldValidate: true, shouldDirty: true });
             if (updated.length === 0) setValue('hasChallan', false, { shouldValidate: true });
         } else if (key === 'purchaseOrder') {
             const updated = currentPoIds.filter(id => id !== idToRemove);
+            selectedDocument.current = { ...selectedDocument.current, purchaseOrder: updated };
             setValue('poIds', updated, { shouldValidate: true, shouldDirty: true });
             if (updated.length === 0) setValue('hasPo', false, { shouldValidate: true });
         } else if (key === 'ewayBill') {
             const updated = currentEwayBillIds.filter(id => id !== idToRemove);
+            selectedDocument.current = { ...selectedDocument.current, ewayBill: updated };
             setValue('ewayBillIds', updated, { shouldValidate: true, shouldDirty: true });
             if (updated.length === 0) setValue('hasEwayBill', false, { shouldValidate: true });
         }
     };
 
-    const fetchChallanQuery = useUnmappedInvoiceChallanByInvoiceId(invoiceId, selectedPartyId, {
+    const safeInvoiceId = invoiceId || 0;
+
+    const fetchChallanQuery = useUnmappedInvoiceChallanByInvoiceId(safeInvoiceId, selectedPartyId, {
         enabled: activeModule === 'challan'
     });
-    const fetchPOQuery = useUnmappedPurchaseOrderByInvoiceId(invoiceId, {
+    const fetchPOQuery = useUnmappedPurchaseOrderByInvoiceId(safeInvoiceId, selectedPartyId, {
         enabled: activeModule === 'purchaseOrder'
     });
-    const fetchEWBQuery = useUnmappedEwayBillByInvoiceId(invoiceId, {
+    const fetchEWBQuery = useUnmappedEwayBillByInvoiceId(safeInvoiceId, {
         enabled: activeModule === 'ewayBill'
     });
 
@@ -117,6 +122,48 @@ export default function useAccountingDocumentModules({ invoiceId, setValue, cont
 
     const [docNameMap, setDocNameMap] = useState({});
 
+    const registerDocumentLabel = useCallback((key, id, label) => {
+        if (!key || !id || !label) return;
+        setDocNameMap(prev => {
+            const mapKey = `${key}-${id}`;
+            if (prev[mapKey] === label) return prev;
+            return { ...prev, [mapKey]: label };
+        });
+    }, []);
+
+    // Keep ref, label map, and form fields synchronized when linking documents outside the modal (e.g. ?fromPoId=...)
+    const syncLinkedDocuments = useCallback((key, ids = [], items = []) => {
+        const formKey = moduleToFormKey[key];
+        const flagKey = moduleToFlagKey[key];
+        const normalizedIds = (Array.isArray(ids) ? ids : []).map(Number).filter(Boolean);
+
+        if (Array.isArray(items) && items.length > 0) {
+            setDocNameMap(prev => {
+                const updated = { ...prev };
+                items.forEach(item => {
+                    const itemId = Number(item.id || item.documentId);
+                    const docNumber = item.documentNo || item.label;
+                    if (itemId && docNumber) {
+                        updated[`${key}-${itemId}`] = docNumber;
+                    }
+                });
+                return updated;
+            });
+        }
+
+        selectedDocument.current = {
+            ...selectedDocument.current,
+            [key]: normalizedIds
+        };
+
+        if (formKey) {
+            setValue(formKey, normalizedIds, { shouldValidate: true, shouldDirty: true });
+            if (flagKey) {
+                setValue(flagKey, normalizedIds.length > 0, { shouldValidate: true, shouldDirty: true });
+            }
+        }
+    }, [setValue]);
+
     const updateModuleData = (key, arr) => {
         setModuleData(prev => ({ ...prev, [key]: arr }));
     };
@@ -151,6 +198,10 @@ export default function useAccountingDocumentModules({ invoiceId, setValue, cont
             }
         }
 
+        if (typeof onModuleConfirm === 'function') {
+            onModuleConfirm(key, selectedIds, selectedItems);
+        }
+
         closeModule();
     };
 
@@ -182,6 +233,8 @@ export default function useAccountingDocumentModules({ invoiceId, setValue, cont
         closeModule,
         updateModuleData,
         submitModule,
+        syncLinkedDocuments,
+        registerDocumentLabel,
         getDocumentLabel,
         activeSelectedIds,
         handleRemoveLinkedDoc,

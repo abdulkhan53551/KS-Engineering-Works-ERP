@@ -23,7 +23,7 @@ export default function ProtectedRoute({ allowedRoles, module: moduleName, actio
                     <span className="visually-hidden">Loading session...</span>
                 </div>
                 <div className="text-secondary fw-semibold small" style={{ letterSpacing: "0.04em" }}>
-                    Initializing KS Engineering Works...
+                    Initializing KS ERP...
                 </div>
             </div>
         );

@@ -46,10 +46,15 @@ const useHandleSubmit = (props) => {
                 }))
             : [];
 
+        const cgstTotal = Number(items.reduce((sum, it) => sum + (Number(it.cgst) || 0), 0).toFixed(2));
+        const sgstTotal = Number(items.reduce((sum, it) => sum + (Number(it.sgst) || 0), 0).toFixed(2));
+        const igstTotal = Number(items.reduce((sum, it) => sum + (Number(it.igst) || 0), 0).toFixed(2));
+
         const formPayload = {
             poNo: data.poNo?.trim(),
             poDate,
             customerName: data.customerName?.trim(),
+            customerGstin: data.customerGstin?.trim() ? data.customerGstin.trim().toUpperCase() : null,
             partyId: data.partyId ? Number(data.partyId) : null,
             partyBranchId: data.partyBranchId ? Number(data.partyBranchId) : null,
             billingAddress: data.billingAddress?.trim() || null,
@@ -58,6 +63,12 @@ const useHandleSubmit = (props) => {
             validUntil,
             paymentTerms: data.paymentTerms?.trim() || null,
             advancePercentage: data.advancePercentage !== undefined ? Number(data.advancePercentage) : 0,
+            cgst: cgstTotal,
+            sgst: sgstTotal,
+            igst: igstTotal,
+            other: Number(data.other) || 0,
+            roundOff: Number(data.roundOff) || 0,
+            isInterState: Boolean(data.isInterState),
             status: data.status || 'OPEN',
             notes: data.notes?.trim() || null,
             items
