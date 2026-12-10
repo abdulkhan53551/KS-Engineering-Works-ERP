@@ -4,12 +4,19 @@ import {
   Page,
   View,
   Text,
+  Image,
   StyleSheet,
   Svg,
-  Polygon,
-  Circle,
+  Rect,
   Font,
 } from '@react-pdf/renderer';
+import {
+  amountToWords,
+  formatAmountNumber,
+  formatRupeeAmount,
+  formatDateDisplay,
+  getCompanyMonogram,
+} from '../utils/statementHelpers';
 
 // Register Unicode-compliant Noto Sans font with full Rupee (₹) glyph support
 const origin = typeof window !== 'undefined' && window.location?.origin
@@ -37,514 +44,522 @@ Font.register({
 // Disable automatic hyphenation for clean financial figures & party names
 Font.registerHyphenationCallback((word) => [word]);
 
-/**
- * Number to Indian Words converter for accounting statements.
- */
-function amountToWords(num) {
-  if (!num || isNaN(num) || Number(num) === 0) return 'Zero Only';
-  const a = [
-    '',
-    'One ',
-    'Two ',
-    'Three ',
-    'Four ',
-    'Five ',
-    'Six ',
-    'Seven ',
-    'Eight ',
-    'Nine ',
-    'Ten ',
-    'Eleven ',
-    'Twelve ',
-    'Thirteen ',
-    'Fourteen ',
-    'Fifteen ',
-    'Sixteen ',
-    'Seventeen ',
-    'Eighteen ',
-    'Nineteen ',
-  ];
-  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-
-  function inWords(n) {
-    if ((n = n.toString()).length > 9) return 'Overflow';
-    const n_array = ('000000000' + n).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/);
-    if (!n_array) return '';
-    let str = '';
-    str += Number(n_array[1]) !== 0 ? (a[Number(n_array[1])] || b[n_array[1][0]] + ' ' + a[n_array[1][1]]) + 'Crore ' : '';
-    str += Number(n_array[2]) !== 0 ? (a[Number(n_array[2])] || b[n_array[2][0]] + ' ' + a[n_array[2][1]]) + 'Lakh ' : '';
-    str += Number(n_array[3]) !== 0 ? (a[Number(n_array[3])] || b[n_array[3][0]] + ' ' + a[n_array[3][1]]) + 'Thousand ' : '';
-    str += Number(n_array[4]) !== 0 ? (a[Number(n_array[4])] || b[n_array[4][0]] + ' ' + a[n_array[4][1]]) + 'Hundred ' : '';
-    str += Number(n_array[5]) !== 0 ? (str !== '' ? 'and ' : '') + (a[Number(n_array[5])] || b[n_array[5][0]] + ' ' + a[n_array[5][1]]) : '';
-    return str.trim();
-  }
-
-  const parts = Math.abs(Number(num)).toFixed(2).split('.');
-  const integerPart = Number(parts[0]);
-  const decimalPart = Number(parts[1]);
-
-  let result = inWords(integerPart);
-  if (!result) result = 'Zero';
-
-  if (decimalPart > 0) {
-    result += ' and ' + inWords(decimalPart) + ' Paise';
-  }
-  return result + ' Only';
-}
-
-/**
- * Formats numeric values into Indian comma separated currency with Rupee symbol (₹).
- */
-const formatRupeeAmount = (val) => {
-  if (val === null || val === undefined || val === '') return '—';
-  const num = Number(String(val).replace(/[₹'",]/g, '').trim());
-  if (isNaN(num)) return String(val);
-  return `₹ ${num.toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-};
-
-/**
- * Formats dates safely from ISO timestamps or Date objects into clean DD-MMM-YYYY.
- */
-const formatDateDisplay = (dateStr) => {
-  if (!dateStr) return '—';
-  if (typeof dateStr === 'string' && /^\d{2}-[A-Za-z]{3}-\d{4}$/.test(dateStr)) {
-    return dateStr;
-  }
-  if (typeof dateStr === 'string' && /^\d{2}\/\d{2}\/\d{4}$/.test(dateStr)) {
-    const [day, m, year] = dateStr.split('/');
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const month = months[parseInt(m, 10) - 1] || m;
-    return `${day}-${month}-${year}`;
-  }
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return String(dateStr).slice(0, 10);
-  const day = String(d.getDate()).padStart(2, '0');
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const month = months[d.getMonth()];
-  const year = d.getFullYear();
-  return `${day}-${month}-${year}`;
-};
-
 const styles = StyleSheet.create({
   page: {
-    padding: 12,
+    paddingTop: 24,
+    paddingBottom: 20,
+    paddingHorizontal: 26,
     fontFamily: 'Noto Sans',
     backgroundColor: '#ffffff',
-    fontSize: 6.8,
-    color: '#1e293b',
-  },
-  docFrame: {
-    borderWidth: 1.2,
-    borderColor: '#cbd5e1',
-    borderTopWidth: 3.5,
-    borderTopColor: '#dc2626',
-    borderRadius: 3,
-    display: 'flex',
+    fontSize: 7.4,
+    color: '#0f172a',
     flexDirection: 'column',
-    height: '100%',
-    backgroundColor: '#ffffff',
   },
-  // Top bar
-  topBar: {
-    paddingVertical: 5,
-    paddingHorizontal: 8,
-    borderBottomWidth: 1.2,
-    borderBottomColor: '#cbd5e1',
+  // Letterhead
+  headerBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
+    alignItems: 'flex-start',
+    paddingBottom: 10,
+    borderBottomWidth: 1.8,
+    borderBottomColor: '#0f172a',
   },
   companyWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+    width: '64%',
+  },
+  companyLogoImg: {
+    height: 42,
+    maxWidth: 68,
+    objectFit: 'contain',
+    flexShrink: 0,
+  },
+  contLogoImg: {
+    height: 24,
+    maxWidth: 42,
+    objectFit: 'contain',
+    flexShrink: 0,
   },
   coName: {
     fontSize: 12.5,
     fontWeight: 'bold',
-    color: '#dc2626',
-    letterSpacing: 0.3,
+    color: '#0f172a',
+    letterSpacing: 0.2,
   },
   coSub: {
-    fontSize: 6.5,
+    fontSize: 7,
     fontWeight: 'bold',
-    color: '#475569',
+    color: '#334155',
     marginTop: 1,
   },
-  coTax: {
-    fontSize: 6.2,
-    color: '#64748b',
+  coMeta: {
+    fontSize: 6.8,
+    color: '#475569',
+    lineHeight: 1.35,
     marginTop: 1.5,
   },
   docTitleBox: {
     alignItems: 'flex-end',
+    width: '34%',
   },
   docTitleTxt: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: 'bold',
     color: '#0f172a',
-    letterSpacing: 0.2,
+    letterSpacing: 0.6,
   },
-  periodChip: {
-    backgroundColor: '#fef2f2',
-    borderWidth: 1,
-    borderColor: '#fecdd3',
-    borderRadius: 3,
-    paddingVertical: 1.5,
-    paddingHorizontal: 6,
-    marginTop: 2.5,
-  },
-  periodChipTxt: {
-    fontSize: 6.5,
+  docSubPeriod: {
+    fontSize: 7.4,
     fontWeight: 'bold',
-    color: '#dc2626',
+    color: '#1e293b',
+    marginTop: 3,
   },
   docMetaSub: {
-    fontSize: 6.2,
+    fontSize: 6.7,
     color: '#64748b',
     marginTop: 2,
   },
-  // Meta Grid (Party + 4 KPIs)
-  metaGrid: {
+
+  // 2-Column Account Info + Reconciliation Snapshot
+  overviewRow: {
     flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: '#cbd5e1',
-    backgroundColor: '#ffffff',
+    gap: 14,
+    marginTop: 10,
+    marginBottom: 12,
   },
-  partyCell: {
+  partyBox: {
     flex: 1.15,
-    paddingVertical: 5,
-    paddingHorizontal: 8,
-    borderRightWidth: 1,
-    borderRightColor: '#cbd5e1',
+    paddingTop: 2,
+    paddingRight: 8,
   },
-  secTag: {
+  sectionEyebrowRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 2,
+    alignItems: 'center',
+    paddingBottom: 3,
+    marginBottom: 5,
+    borderBottomWidth: 0.8,
+    borderBottomColor: '#cbd5e1',
   },
-  secTagLeft: {
-    fontSize: 6,
-    fontWeight: 'bold',
-    color: '#dc2626',
-    letterSpacing: 0.4,
-  },
-  secTagRight: {
-    fontSize: 6,
-    fontWeight: 'bold',
-    color: '#1d4ed8',
-  },
-  partyName: {
-    fontSize: 8.5,
-    fontWeight: 'bold',
-    color: '#0f172a',
-    marginBottom: 2,
-  },
-  partyText: {
+  sectionEyebrow: {
     fontSize: 6.4,
-    color: '#475569',
-    lineHeight: 1.3,
-  },
-  kpiStrip: {
-    flex: 1.15,
-    flexDirection: 'column',
-    backgroundColor: '#fafbfc',
-  },
-  kpiRow: {
-    flexDirection: 'row',
-    flex: 1,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  kpiItem: {
-    flex: 1,
-    paddingVertical: 3.5,
-    paddingHorizontal: 6,
-    borderRightWidth: 1,
-    borderRightColor: '#e2e8f0',
-    justifyContent: 'center',
-  },
-  kpiLbl: {
-    fontSize: 5.8,
     fontWeight: 'bold',
     color: '#64748b',
-    letterSpacing: 0.2,
+    letterSpacing: 0.7,
   },
-  kpiVal: {
-    fontSize: 7.6,
+  partyCodeTag: {
+    fontSize: 6.5,
     fontWeight: 'bold',
-    marginTop: 1,
+    color: '#0f172a',
+    backgroundColor: '#f1f5f9',
+    paddingVertical: 1,
+    paddingHorizontal: 5,
+    borderRadius: 2,
   },
-  drBadge: {
-    fontSize: 6,
+  partyName: {
+    fontSize: 9.5,
     fontWeight: 'bold',
-    color: '#dc2626',
-    marginLeft: 2,
+    color: '#0f172a',
+    marginBottom: 2.5,
   },
-  crBadge: {
-    fontSize: 6,
+  partyText: {
+    fontSize: 7,
+    color: '#334155',
+    lineHeight: 1.4,
+  },
+  partyMetaLine: {
+    fontSize: 6.8,
+    color: '#475569',
+    marginTop: 2,
+  },
+
+  // Right Account Summary Card (Zoho / Bank Statement style)
+  summaryCard: {
+    flex: 0.95,
+    borderWidth: 0.8,
+    borderColor: '#cbd5e1',
+    borderRadius: 2,
+    backgroundColor: '#ffffff',
+  },
+  summaryCardHeader: {
+    backgroundColor: '#f1f5f9',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderBottomWidth: 0.8,
+    borderBottomColor: '#cbd5e1',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  summaryCardTitle: {
+    fontSize: 6.5,
     fontWeight: 'bold',
-    color: '#15803d',
-    marginLeft: 2,
+    color: '#0f172a',
+    letterSpacing: 0.6,
   },
-  // Table
+  summaryCardTerms: {
+    fontSize: 6.3,
+    color: '#475569',
+  },
+  summaryCardBody: {
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  summaryLine: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 2.2,
+  },
+  summaryLabel: {
+    fontSize: 7,
+    color: '#475569',
+  },
+  summaryValue: {
+    fontSize: 7.4,
+    fontWeight: 'bold',
+    color: '#0f172a',
+  },
+  summaryDivider: {
+    borderTopWidth: 0.8,
+    borderTopColor: '#cbd5e1',
+    marginVertical: 2.5,
+  },
+  summaryClosingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 2.5,
+    paddingBottom: 1.5,
+  },
+  summaryClosingLabel: {
+    fontSize: 7.5,
+    fontWeight: 'bold',
+    color: '#0f172a',
+  },
+  summaryClosingValue: {
+    fontSize: 8.6,
+    fontWeight: 'bold',
+    color: '#0f172a',
+  },
+  overdueNoteRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 2,
+    paddingTop: 2.5,
+    borderTopWidth: 0.6,
+    borderTopColor: '#e2e8f0',
+  },
+  overdueNoteLabel: {
+    fontSize: 6.6,
+    color: '#991b1b',
+    fontWeight: 'bold',
+  },
+  overdueNoteVal: {
+    fontSize: 6.9,
+    color: '#991b1b',
+    fontWeight: 'bold',
+  },
+
+  // Transactions Table
   tableBox: {
-    display: 'flex',
-    flexDirection: 'column',
+    borderTopWidth: 0.8,
+    borderTopColor: '#0f172a',
   },
   tableHeaderRow: {
     flexDirection: 'row',
-    backgroundColor: '#fef2f2',
-    borderTopWidth: 1.2,
-    borderTopColor: '#fecdd3',
-    borderBottomWidth: 1.8,
-    borderBottomColor: '#dc2626',
-    paddingVertical: 3.5,
+    backgroundColor: '#1e293b',
+    paddingVertical: 5,
+    paddingHorizontal: 2,
     alignItems: 'center',
   },
   th: {
-    fontSize: 6.3,
+    fontSize: 6.4,
     fontWeight: 'bold',
-    color: '#991b1b',
-    letterSpacing: 0.25,
-    paddingHorizontal: 3,
-    borderRightWidth: 0.8,
-    borderRightColor: '#fee2e2',
+    color: '#ffffff',
+    letterSpacing: 0.35,
+    paddingHorizontal: 4,
   },
   tableRow: {
     flexDirection: 'row',
-    paddingVertical: 2.2,
-    borderBottomWidth: 0.8,
+    paddingVertical: 4.5,
+    paddingHorizontal: 2,
+    borderBottomWidth: 0.6,
     borderBottomColor: '#e2e8f0',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   tableRowEven: {
     backgroundColor: '#ffffff',
   },
   tableRowOdd: {
-    backgroundColor: '#fafbfc',
-  },
-  td: {
-    fontSize: 6.4,
-    color: '#1e293b',
-    paddingHorizontal: 3,
-    borderRightWidth: 0.8,
-    borderRightColor: '#f1f5f9',
+    backgroundColor: '#f8fafc',
   },
   openingRow: {
     flexDirection: 'row',
-    paddingVertical: 2.5,
-    backgroundColor: '#fffdf5',
-    borderBottomWidth: 1,
-    borderBottomColor: '#fef08a',
+    paddingVertical: 4.5,
+    paddingHorizontal: 2,
+    backgroundColor: '#f1f5f9',
+    borderBottomWidth: 0.8,
+    borderBottomColor: '#cbd5e1',
     alignItems: 'center',
   },
   openingTd: {
-    fontSize: 6.4,
-    color: '#854d0e',
+    fontSize: 7,
+    color: '#0f172a',
     fontWeight: 'bold',
-    paddingHorizontal: 3,
-    borderRightWidth: 0.8,
-    borderRightColor: '#fef08a',
+    paddingHorizontal: 4,
   },
+  td: {
+    fontSize: 7,
+    color: '#1e293b',
+    paddingHorizontal: 4,
+  },
+  tdSub: {
+    fontSize: 5.9,
+    color: '#64748b',
+    marginTop: 1,
+  },
+  tdSubOverdue: {
+    fontSize: 5.9,
+    color: '#991b1b',
+    marginTop: 1,
+  },
+
+  // Totals / Carry Rows
   carryRow: {
     flexDirection: 'row',
-    paddingVertical: 3,
+    paddingVertical: 4,
+    paddingHorizontal: 2,
     backgroundColor: '#f8fafc',
-    borderTopWidth: 1,
+    borderTopWidth: 0.8,
     borderTopColor: '#cbd5e1',
-    borderBottomWidth: 1,
+    borderBottomWidth: 0.8,
     borderBottomColor: '#cbd5e1',
     alignItems: 'center',
   },
   carryLabelCol: {
-    width: '65%',
+    width: '63%',
     textAlign: 'right',
     paddingRight: 8,
   },
   carryText: {
-    fontSize: 6.3,
+    fontSize: 6.8,
     fontWeight: 'bold',
-    color: '#0f172a',
+    color: '#334155',
   },
-  grandTotalRow: {
+  periodTotalRow: {
     flexDirection: 'row',
-    paddingVertical: 3.5,
-    backgroundColor: '#fef2f2',
-    borderTopWidth: 1.2,
-    borderTopColor: '#fecdd3',
-    borderBottomWidth: 2,
-    borderBottomColor: '#dc2626',
+    paddingVertical: 4.5,
+    paddingHorizontal: 2,
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#334155',
+    borderBottomWidth: 0.6,
+    borderBottomColor: '#cbd5e1',
+    alignItems: 'center',
+  },
+  closingTotalRow: {
+    flexDirection: 'row',
+    paddingVertical: 5,
+    paddingHorizontal: 2,
+    backgroundColor: '#f1f5f9',
+    borderBottomWidth: 1.6,
+    borderBottomColor: '#0f172a',
     alignItems: 'center',
   },
   gtLabelCol: {
-    width: '65%',
+    width: '63%',
     textAlign: 'right',
     paddingRight: 8,
   },
   gtLabelText: {
-    fontSize: 6.5,
+    fontSize: 7.2,
     fontWeight: 'bold',
-    color: '#991b1b',
+    color: '#0f172a',
   },
-  // Column Widths
-  colIdx: { width: '3%', textAlign: 'center' },
-  colDate: { width: '10%', textAlign: 'center' },
-  colType: { width: '12%' },
+
+  // Column Widths (sum = 100%)
+  colIdx: { width: '4%', textAlign: 'center' },
+  colDate: { width: '11%', textAlign: 'left' },
+  colType: { width: '10%' },
   colNo: { width: '13%' },
-  colDesc: { width: '27%' },
-  colDebit: { width: '11%', textAlign: 'right' },
-  colCredit: { width: '11%', textAlign: 'right' },
-  colBal: { width: '13%', textAlign: 'right', paddingRight: 4 },
-  // Continuation bar for Page 2+
+  colDesc: { width: '25%' },
+  colDebit: { width: '11.5%', textAlign: 'right' },
+  colCredit: { width: '11.5%', textAlign: 'right' },
+  colBal: { width: '14%', textAlign: 'right', paddingRight: 5 },
+
+  // Page 2+ Continuation Bar
   contBar: {
-    paddingVertical: 4.5,
-    paddingHorizontal: 8,
-    borderBottomWidth: 1.5,
-    borderBottomColor: '#dc2626',
+    paddingBottom: 6,
+    marginBottom: 8,
+    borderBottomWidth: 1.2,
+    borderBottomColor: '#0f172a',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
   },
   contComp: {
     fontSize: 9.5,
     fontWeight: 'bold',
-    color: '#dc2626',
+    color: '#0f172a',
   },
   contParty: {
     fontSize: 6.8,
-    color: '#334155',
+    color: '#475569',
     marginTop: 1,
   },
   contTitle: {
-    fontSize: 9,
+    fontSize: 9.5,
     fontWeight: 'bold',
     color: '#0f172a',
     textAlign: 'right',
+    letterSpacing: 0.4,
   },
   contMeta: {
-    fontSize: 6.4,
+    fontSize: 6.6,
     color: '#64748b',
-    marginTop: 1,
+    marginTop: 1.5,
     textAlign: 'right',
   },
-  // Bottom Box
-  bottomBox: {
-    marginTop: 'auto',
-    borderTopWidth: 1,
-    borderTopColor: '#cbd5e1',
-    flexDirection: 'row',
-    backgroundColor: '#ffffff',
+
+  // Natural Post-Table Summary, Words, Notice & Signatory
+  postTableSection: {
+    marginTop: 12,
   },
-  wordsArea: {
-    flex: 1.35,
+  wordsStrip: {
     paddingVertical: 5,
     paddingHorizontal: 8,
-    borderRightWidth: 1,
-    borderRightColor: '#cbd5e1',
-    flexDirection: 'column',
-    justifyContent: 'space-between',
+    backgroundColor: '#f8fafc',
+    borderWidth: 0.7,
+    borderColor: '#cbd5e1',
+    borderRadius: 2,
   },
-  wordsTxt: {
-    fontSize: 6.5,
-    color: '#334155',
-    marginBottom: 3,
-  },
-  termsTag: {
-    fontSize: 6,
-    fontWeight: 'bold',
-    color: '#dc2626',
-    marginBottom: 1.5,
-  },
-  termsTxt: {
-    fontSize: 6,
+  wordsLabel: {
+    fontSize: 6.4,
     color: '#64748b',
-    lineHeight: 1.3,
+    fontWeight: 'bold',
+    letterSpacing: 0.4,
   },
-  signArea: {
-    flex: 0.85,
-    paddingVertical: 5,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#fafbfc',
-  },
-  signComp: {
-    fontSize: 6.8,
+  wordsValue: {
+    fontSize: 7.4,
     fontWeight: 'bold',
     color: '#0f172a',
+    marginTop: 1.5,
+  },
+  notesSignRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 16,
+    marginTop: 12,
+  },
+  notesBox: {
+    flex: 1.4,
+  },
+  notesHeading: {
+    fontSize: 6.5,
+    fontWeight: 'bold',
+    color: '#0f172a',
+    letterSpacing: 0.5,
+    marginBottom: 3,
+  },
+  notesText: {
+    fontSize: 6.6,
+    color: '#475569',
+    lineHeight: 1.4,
+  },
+  overdueNoticeBox: {
+    marginTop: 6,
+    paddingVertical: 4.5,
+    paddingHorizontal: 7,
+    backgroundColor: '#fef2f2',
+    borderLeftWidth: 2,
+    borderLeftColor: '#991b1b',
+  },
+  overdueNoticeTxt: {
+    fontSize: 6.7,
+    color: '#7f1d1d',
+    lineHeight: 1.35,
+  },
+  signBox: {
+    flex: 0.75,
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    paddingTop: 2,
+  },
+  signComp: {
+    fontSize: 7,
+    fontWeight: 'bold',
+    color: '#0f172a',
+    textAlign: 'right',
   },
   signSpace: {
-    height: 24,
+    height: 30,
   },
   signLine: {
-    borderTopWidth: 1,
-    borderTopColor: '#ef4444',
-    borderStyle: 'dashed',
-    width: 130,
-    paddingTop: 2,
+    borderTopWidth: 0.8,
+    borderTopColor: '#475569',
+    width: 135,
+    paddingTop: 3,
     alignItems: 'center',
   },
   signLabel: {
-    fontSize: 6.2,
-    color: '#64748b',
+    fontSize: 6.6,
+    color: '#475569',
     fontWeight: 'bold',
   },
   continuationNotice: {
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    fontSize: 6.5,
+    marginTop: 8,
+    fontSize: 6.8,
     color: '#475569',
+    fontStyle: 'italic',
     textAlign: 'right',
   },
+
+  // Pinned Minimal Page Footer
   docFooter: {
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
+    marginTop: 'auto',
+    paddingTop: 6,
+    borderTopWidth: 0.7,
+    borderTopColor: '#cbd5e1',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    fontSize: 6,
-    color: '#94a3b8',
-    backgroundColor: '#ffffff',
+    fontSize: 6.3,
+    color: '#64748b',
   },
 });
 
-const OctagonLogo = ({ size = 36 }) => (
+const CorporateMonogram = ({ initials = 'KS', size = 34 }) => (
   <Svg width={size} height={size} viewBox="0 0 100 100">
-    <Polygon
-      points="50,4 88,26 88,74 50,96 12,74 12,26"
-      fill="#fef2f2"
-      stroke="#dc2626"
-      strokeWidth={5}
-      strokeLinejoin="round"
-    />
-    <Circle
-      cx={50}
-      cy={50}
-      r={32}
-      fill="#ffffff"
-      stroke="#ef4444"
-      strokeWidth={2.5}
-      strokeDasharray="4 2"
-    />
+    <Rect x={4} y={4} width={92} height={92} rx={12} fill="#0f172a" />
+    <Rect x={11} y={11} width={78} height={78} rx={8} fill="none" stroke="#94a3b8" strokeWidth={2} />
     <Text
       x={50}
-      y={57}
-      fontSize={22}
+      y={59}
+      fontSize={34}
       fontWeight="bold"
-      fill="#dc2626"
+      fill="#ffffff"
       textAnchor="middle"
     >
-      KS
+      {initials}
     </Text>
   </Svg>
 );
+
+const CompanyBrandMark = ({ logoSrc, initials = 'KS', compact = false }) => {
+  if (logoSrc) {
+    return (
+      <Image
+        src={logoSrc}
+        style={compact ? styles.contLogoImg : styles.companyLogoImg}
+      />
+    );
+  }
+  return <CorporateMonogram initials={initials} size={compact ? 22 : 36} />;
+};
 
 const PartyLedgerPdfDocument = ({ config = {} }) => {
   const {
@@ -562,28 +577,41 @@ const PartyLedgerPdfDocument = ({ config = {} }) => {
   const companyAddress = company?.address || '';
   const companyGstin = company?.gstin || '';
   const companyPan = company?.pan || '';
+  const companyTaxLine = [
+    companyGstin ? `GSTIN: ${companyGstin}` : null,
+    companyPan ? `PAN: ${companyPan}` : null,
+  ].filter(Boolean).join('  |  ');
+  const companyContact = [
+    company?.phone ? `Ph: ${company.phone}` : null,
+    company?.email ? `Email: ${company.email}` : null,
+  ].filter(Boolean).join('  |  ');
+  const companyLogo = typeof company?.logo === 'string' && company.logo.trim() ? company.logo.trim() : null;
+  const monogram = getCompanyMonogram(company?.name || 'KS');
 
   const partyName = (party?.legalName || party?.displayName || '').toUpperCase();
   const partyCode = party?.partyCode || '—';
   const partyAddress = party?.address || '—';
   const partyGstin = party?.gstin || 'Unregistered';
   const partyStateCode = party?.stateCode || (party?.gstin ? party.gstin.slice(0, 2) : '—');
-  const partyPan = party?.pan || (party?.gstin && party.gstin.length >= 12 ? party.gstin.slice(2, 12) : '—');
-  const partyContact = party?.contactPerson || party?.mobile || party?.email || '—';
+  const partyPan = party?.panNumber || party?.pan || (party?.gstin && party.gstin.length >= 12 ? party.gstin.slice(2, 12) : '—');
+  const partyContact = [party?.contactPerson, party?.mobile, party?.email].filter(Boolean).join('  |  ') || '—';
 
-  const startDateFormatted = formatDateDisplay(period?.startDate) || '—';
-  const endDateFormatted = formatDateDisplay(period?.endDate) || '—';
+  const startDateFormatted = formatDateDisplay(period?.startDate);
+  const endDateFormatted = formatDateDisplay(period?.endDate);
   const periodFormatted = `${startDateFormatted} to ${endDateFormatted}`;
 
-  const now = new Date();
-  const genDate = formatDateDisplay(now);
-  const closingWords = amountToWords(summary?.netClosingBalance ?? 0);
+  const genDate = formatDateDisplay(new Date());
+  const closingBalanceNum = summary?.netClosingBalance ?? 0;
+  const closingBalanceType = summary?.closingBalanceType || 'Dr';
+  const closingWords = amountToWords(closingBalanceNum);
+  const creditDaysText = agingSummary?.applicableCreditDays > 0
+    ? `${agingSummary.applicableCreditDays} Days`
+    : 'Standard / Immediate';
 
-  // Pagination Chunking: 16 rows on page 1, 20 rows on subsequent pages
+  // Pagination Chunking
   const PAGE_1_ROWS = 16;
-  const SUBSEQUENT_PAGE_ROWS = 20;
+  const SUBSEQUENT_PAGE_ROWS = 22;
 
-  // Separate opening row if passed inside rows array
   const isOpeningRowPresent = rows.length > 0 && rows[0].isOpening;
   const dataRows = isOpeningRowPresent ? rows.slice(1) : rows;
 
@@ -621,319 +649,317 @@ const PartyLedgerPdfDocument = ({ config = {} }) => {
 
         return (
           <Page key={pageIdx} size="A4" style={styles.page}>
-            <View style={styles.docFrame}>
-              {/* Header */}
-              {isFirstPage ? (
-                <View>
-                  <View style={styles.topBar}>
-                    <View style={styles.companyWrap}>
-                      <OctagonLogo size={40} />
-                      <View>
-                        <Text style={styles.coName}>{companyName}</Text>
-                        {company?.tradeName ? (
-                          <Text style={styles.coSub}>{company.tradeName}</Text>
-                        ) : null}
-                        <Text style={styles.coTax}>
-                          {[
-                            companyAddress,
-                            companyGstin ? `GSTIN: ${companyGstin}` : null,
-                            companyPan ? `PAN: ${companyPan}` : null,
-                          ].filter(Boolean).join('  |  ')}
+            {/* Header */}
+            {isFirstPage ? (
+              <View>
+                <View style={styles.headerBar}>
+                  <View style={styles.companyWrap}>
+                    <CompanyBrandMark logoSrc={companyLogo} initials={monogram} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.coName}>{companyName}</Text>
+                      {company?.tradeName ? <Text style={styles.coSub}>{company.tradeName}</Text> : null}
+                      {companyAddress ? <Text style={styles.coMeta}>{companyAddress}</Text> : null}
+                      {companyTaxLine ? <Text style={styles.coMeta}>{companyTaxLine}</Text> : null}
+                      {companyContact ? <Text style={styles.coMeta}>{companyContact}</Text> : null}
+                    </View>
+                  </View>
+
+                  <View style={styles.docTitleBox}>
+                    <Text style={styles.docTitleTxt}>STATEMENT OF ACCOUNT</Text>
+                    <Text style={styles.docSubPeriod}>{`Period: ${periodFormatted}`}</Text>
+                    <Text style={styles.docMetaSub}>{`Statement Date: ${genDate}`}</Text>
+                    <Text style={styles.docMetaSub}>Currency: INR (₹)</Text>
+                  </View>
+                </View>
+
+                {/* Two-Column Party Details + Reconcilable Account Summary */}
+                <View style={styles.overviewRow}>
+                  <View style={styles.partyBox}>
+                    <View style={styles.sectionEyebrowRow}>
+                      <Text style={styles.sectionEyebrow}>ACCOUNT HOLDER</Text>
+                      <Text style={styles.partyCodeTag}>{`CODE: ${partyCode}`}</Text>
+                    </View>
+                    <Text style={styles.partyName}>{partyName}</Text>
+                    <Text style={styles.partyText}>{partyAddress}</Text>
+                    <Text style={styles.partyMetaLine}>
+                      {`GSTIN: ${partyGstin}  |  State: ${partyStateCode}  |  PAN: ${partyPan}`}
+                    </Text>
+                    <Text style={styles.partyMetaLine}>{`Contact: ${partyContact}`}</Text>
+                  </View>
+
+                  <View style={styles.summaryCard}>
+                    <View style={styles.summaryCardHeader}>
+                      <Text style={styles.summaryCardTitle}>ACCOUNT SUMMARY</Text>
+                      <Text style={styles.summaryCardTerms}>{`Terms: ${creditDaysText}`}</Text>
+                    </View>
+                    <View style={styles.summaryCardBody}>
+                      <View style={styles.summaryLine}>
+                        <Text style={styles.summaryLabel}>Opening Balance (b/f)</Text>
+                        <Text style={styles.summaryValue}>
+                          {`${formatRupeeAmount(openingBalance)} ${openingBalanceType}`}
                         </Text>
                       </View>
-                    </View>
-                    <View style={styles.docTitleBox}>
-                      <Text style={styles.docTitleTxt}>STATEMENT OF ACCOUNT</Text>
-                      <View style={styles.periodChip}>
-                        <Text style={styles.periodChipTxt}>PERIOD: {periodFormatted}</Text>
+                      <View style={styles.summaryLine}>
+                        <Text style={styles.summaryLabel}>(+) Total Invoiced (Debits)</Text>
+                        <Text style={styles.summaryValue}>{formatRupeeAmount(summary?.totalDebit || 0)}</Text>
                       </View>
-                      <Text style={styles.docMetaSub}>
-                        {`Date: ${genDate}  |  Currency: INR (₹)`}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Party & 4-KPI Meta Grid */}
-                  <View style={styles.metaGrid}>
-                    <View style={styles.partyCell}>
-                      <View style={styles.secTag}>
-                        <Text style={styles.secTagLeft}>BILLED TO / ACCOUNT PARTY</Text>
-                        <Text style={styles.secTagRight}>CODE: {partyCode}</Text>
+                      <View style={styles.summaryLine}>
+                        <Text style={styles.summaryLabel}>(-) Total Received (Credits)</Text>
+                        <Text style={styles.summaryValue}>{formatRupeeAmount(summary?.totalCredit || 0)}</Text>
                       </View>
-                      <Text style={styles.partyName}>{partyName}</Text>
-                      <Text style={styles.partyText}>
-                        {`${partyAddress}\nGSTIN: ${partyGstin}  |  State Code: ${partyStateCode}  |  PAN: ${partyPan}\nContact: ${partyContact}`}
-                      </Text>
-                    </View>
-                    <View style={styles.kpiStrip}>
-                      <View style={styles.kpiRow}>
-                        <View style={styles.kpiItem}>
-                          <Text style={styles.kpiLbl}>OPENING BALANCE</Text>
-                          <Text style={[styles.kpiVal, { color: '#0f172a' }]}>
-                            {`${formatRupeeAmount(openingBalance)} `}
-                            <Text style={styles.drBadge}>{openingBalanceType}</Text>
-                          </Text>
-                        </View>
-                        <View style={[styles.kpiItem, { borderRightWidth: 0 }]}>
-                          <Text style={styles.kpiLbl}>TOTAL INVOICED (DEBITS)</Text>
-                          <Text style={[styles.kpiVal, { color: '#1d4ed8' }]}>
-                            {formatRupeeAmount(summary?.totalDebit || 0)}
-                          </Text>
-                        </View>
-                      </View>
-                      <View style={[styles.kpiRow, { borderBottomWidth: 0 }]}>
-                        <View style={styles.kpiItem}>
-                          <Text style={styles.kpiLbl}>TOTAL RECEIVED (CREDITS)</Text>
-                          <Text style={[styles.kpiVal, { color: '#15803d' }]}>
-                            {formatRupeeAmount(summary?.totalCredit || 0)}
-                          </Text>
-                        </View>
-                        <View style={[styles.kpiItem, { borderRightWidth: 0 }]}>
-                          <Text style={styles.kpiLbl}>CLOSING BALANCE DUE</Text>
-                          <Text style={[styles.kpiVal, { color: '#1d4ed8' }]}>
-                            {`${formatRupeeAmount(summary?.netClosingBalance ?? 0)} `}
-                            <Text style={styles.drBadge}>{summary?.closingBalanceType || 'Dr'}</Text>
-                          </Text>
-                          {agingSummary?.overdueAmount > 0 && (
-                            <Text style={{ fontSize: 6.5, color: '#dc2626', fontWeight: 'bold', marginTop: 1 }}>
-                              {`Overdue: ${formatRupeeAmount(agingSummary.overdueAmount)}`}
-                            </Text>
-                          )}
-                        </View>
-                      </View>
-                    </View>
-                  </View>
-                </View>
-              ) : (
-                /* Continuation Header on Page 2+ */
-                <View style={styles.contBar}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <OctagonLogo size={24} />
-                    <View>
-                      <Text style={styles.contComp}>{companyName}</Text>
-                      <Text style={styles.contParty}>{`Account: ${partyName} (${partyCode})`}</Text>
-                    </View>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={styles.contTitle}>STATEMENT OF ACCOUNT</Text>
-                    <Text style={styles.contMeta}>
-                      {`Period: ${periodFormatted}  |  Sheet: Page ${pageNumber} of ${totalPages}`}
-                    </Text>
-                  </View>
-                </View>
-              )}
-
-              {/* Transactions Table */}
-              <View style={styles.tableBox}>
-                <View style={styles.tableHeaderRow}>
-                  <Text style={[styles.th, styles.colIdx]}>#</Text>
-                  <Text style={[styles.th, styles.colDate]}>DATE</Text>
-                  <Text style={[styles.th, styles.colType]}>VCH TYPE</Text>
-                  <Text style={[styles.th, styles.colNo]}>VOUCHER NO</Text>
-                  <Text style={[styles.th, styles.colDesc]}>PARTICULARS / NARRATION</Text>
-                  <Text style={[styles.th, styles.colDebit]}>DEBIT (₹)</Text>
-                  <Text style={[styles.th, styles.colCredit]}>CREDIT (₹)</Text>
-                  <Text style={[styles.th, styles.colBal, { borderRightWidth: 0 }]}>BALANCE (₹)</Text>
-                </View>
-
-                {/* Opening Balance Row on Page 1 */}
-                {isFirstPage && (
-                  <View style={styles.openingRow}>
-                    <Text style={[styles.openingTd, styles.colIdx]}>—</Text>
-                    <Text style={[styles.openingTd, styles.colDate]}>{startDateFormatted}</Text>
-                    <Text style={[styles.openingTd, styles.colType]}>Opening</Text>
-                    <Text style={[styles.openingTd, styles.colNo]}>—</Text>
-                    <Text style={[styles.openingTd, styles.colDesc]}>
-                      Opening Balance Brought Forward
-                    </Text>
-                    <Text style={[styles.openingTd, styles.colDebit, { color: '#1d4ed8' }]}>
-                      {openingBalanceType === 'Dr' && openingBalance > 0
-                        ? formatRupeeAmount(openingBalance)
-                        : '—'}
-                    </Text>
-                    <Text style={[styles.openingTd, styles.colCredit, { color: '#94a3b8' }]}>
-                      {openingBalanceType === 'Cr' && openingBalance > 0
-                        ? formatRupeeAmount(openingBalance)
-                        : '—'}
-                    </Text>
-                    <Text style={[styles.openingTd, styles.colBal, { borderRightWidth: 0 }]}>
-                      {`${formatRupeeAmount(openingBalance)} `}
-                      <Text style={styles.drBadge}>{openingBalanceType}</Text>
-                    </Text>
-                  </View>
-                )}
-
-                {/* Brought Forward Row on Page 2+ */}
-                {!isFirstPage && (
-                  <View style={styles.carryRow}>
-                    <View style={styles.carryLabelCol}>
-                      <Text style={styles.carryText}>{`Brought Forward from Page ${pageNumber - 1}:`}</Text>
-                    </View>
-                    <Text style={[styles.td, styles.colDebit, { color: '#1d4ed8', fontWeight: 'bold' }]}>
-                      {formatRupeeAmount(carryDebit)}
-                    </Text>
-                    <Text style={[styles.td, styles.colCredit, { color: '#15803d', fontWeight: 'bold' }]}>
-                      {formatRupeeAmount(carryCredit)}
-                    </Text>
-                    <Text style={[styles.td, styles.colBal, { fontWeight: 'bold', borderRightWidth: 0 }]}>
-                      {`${formatRupeeAmount(Math.abs(carryBalance))} `}
-                      <Text style={styles.drBadge}>{carryBalanceType}</Text>
-                    </Text>
-                  </View>
-                )}
-
-                {/* Transaction Rows */}
-                {pageRows.map((row, rIdx) => {
-                  const globalIdx = offset + rIdx + 1;
-                  const isEven = rIdx % 2 === 0;
-                  const debitVal = Number(row.rawDebit ?? row.debit ?? 0);
-                  const creditVal = Number(row.rawCredit ?? row.credit ?? 0);
-                  const balanceVal = Number(row.rawBalance ?? row.balanceNum ?? 0);
-                  const rowType = row.type || row.voucherType || 'Transaction';
-                  const rowDesc = row.description || row.particulars || '—';
-
-                  return (
-                    <View
-                      key={rIdx}
-                      style={[
-                        styles.tableRow,
-                        isEven ? styles.tableRowEven : styles.tableRowOdd,
-                      ]}
-                    >
-                      <Text style={[styles.td, styles.colIdx]}>{globalIdx}</Text>
-                      <Text style={[styles.td, styles.colDate]}>{formatDateDisplay(row.date)}</Text>
-                      <Text style={[styles.td, styles.colType]}>{rowType}</Text>
-                      <Text style={[styles.td, styles.colNo, { fontWeight: 'bold' }]}>
-                        {row.voucherNo || '—'}
-                      </Text>
-                      <Text style={[styles.td, styles.colDesc]}>{rowDesc}</Text>
-                      <Text
-                        style={[
-                          styles.td,
-                          styles.colDebit,
-                          {
-                            color: debitVal > 0 ? '#1d4ed8' : '#94a3b8',
-                            fontWeight: debitVal > 0 ? 'bold' : 'normal',
-                          },
-                        ]}
-                      >
-                        {debitVal > 0 ? formatRupeeAmount(debitVal) : '—'}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.td,
-                          styles.colCredit,
-                          {
-                            color: creditVal > 0 ? '#15803d' : '#94a3b8',
-                            fontWeight: creditVal > 0 ? 'bold' : 'normal',
-                          },
-                        ]}
-                      >
-                        {creditVal > 0 ? formatRupeeAmount(creditVal) : '—'}
-                      </Text>
-                      <Text style={[styles.td, styles.colBal, { borderRightWidth: 0 }]}>
-                        {`${formatRupeeAmount(Math.abs(balanceVal))} `}
-                        <Text style={row.balanceType === 'Cr' ? styles.crBadge : styles.drBadge}>
-                          {row.balanceType || (balanceVal >= 0 ? 'Dr' : 'Cr')}
+                      <View style={styles.summaryDivider} />
+                      <View style={styles.summaryClosingRow}>
+                        <Text style={styles.summaryClosingLabel}>
+                          {closingBalanceType === 'Dr' ? 'Closing Balance Due' : 'Closing Credit Balance'}
                         </Text>
-                      </Text>
-                    </View>
-                  );
-                })}
-
-                {/* Carried Forward Row on Page 1 (if multiple pages) */}
-                {!isLastPage && (
-                  <View style={styles.carryRow}>
-                    <View style={styles.carryLabelCol}>
-                      <Text style={styles.carryText}>{`Carried Forward to Page ${pageNumber + 1}:`}</Text>
-                    </View>
-                    <Text style={[styles.td, styles.colDebit, { color: '#1d4ed8', fontWeight: 'bold' }]}>
-                      {formatRupeeAmount(carryDebit)}
-                    </Text>
-                    <Text style={[styles.td, styles.colCredit, { color: '#15803d', fontWeight: 'bold' }]}>
-                      {formatRupeeAmount(carryCredit)}
-                    </Text>
-                    <Text style={[styles.td, styles.colBal, { fontWeight: 'bold', borderRightWidth: 0 }]}>
-                      {`${formatRupeeAmount(Math.abs(carryBalance))} `}
-                      <Text style={styles.drBadge}>{carryBalanceType}</Text>
-                    </Text>
-                  </View>
-                )}
-
-                {/* Grand Total Row on Last Page */}
-                {isLastPage && (
-                  <View style={styles.grandTotalRow}>
-                    <View style={styles.gtLabelCol}>
-                      <Text style={styles.gtLabelText}>Grand Total / Closing Balance:</Text>
-                    </View>
-                    <Text style={[styles.td, styles.colDebit, { fontWeight: 'bold', color: '#1d4ed8', borderRightColor: '#fee2e2' }]}>
-                      {formatRupeeAmount(summary?.totalDebit || 0)}
-                    </Text>
-                    <Text style={[styles.td, styles.colCredit, { fontWeight: 'bold', color: '#15803d', borderRightColor: '#fee2e2' }]}>
-                      {formatRupeeAmount(summary?.totalCredit || 0)}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.td,
-                        styles.colBal,
-                        { fontWeight: 'bold', color: '#0f172a', borderRightWidth: 0 },
-                      ]}
-                    >
-                      {`${formatRupeeAmount(summary?.netClosingBalance ?? 0)} `}
-                      <Text style={styles.drBadge}>{summary?.closingBalanceType || 'Dr'}</Text>
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              {/* Continues Notice on Page 1 (if multiple pages) */}
-              {!isLastPage ? (
-                <View style={{ marginTop: 'auto' }}>
-                  <Text style={styles.continuationNotice}>{`Continues on Page ${pageNumber + 1} >>`}</Text>
-                </View>
-              ) : (
-                /* Bottom Settlement Box on Last Page */
-                <View style={styles.bottomBox}>
-                  <View style={styles.wordsArea}>
-                    <Text style={styles.wordsTxt}>
-                      {'Amount in Words: '}
-                      <Text style={{ fontWeight: 'bold', color: '#0f172a' }}>
-                        {`${closingWords} (${(summary?.closingBalanceType || 'Dr') === 'Dr' ? 'Debit Balance' : 'Credit Balance'})`}
-                      </Text>
-                    </Text>
-                    <View>
-                      <Text style={styles.termsTag}>VERIFICATION & SETTLEMENT NOTICE</Text>
-                      <Text style={styles.termsTxt}>
-                        Please examine this statement immediately. Discrepancies, if any, must be reported within 7 business days from receipt, failing which this statement shall be deemed correct, verified, and accepted in full.
-                      </Text>
+                        <Text style={styles.summaryClosingValue}>
+                          {`${formatRupeeAmount(closingBalanceNum)} ${closingBalanceType}`}
+                        </Text>
+                      </View>
                       {agingSummary?.overdueAmount > 0 && (
-                        <View style={{ marginTop: 3.5, padding: 3.5, backgroundColor: '#fffbeb', borderRadius: 2, borderLeftWidth: 2, borderLeftColor: '#f59e0b' }}>
-                          <Text style={{ fontSize: 6.8, color: '#92400e', lineHeight: 1.25 }}>
-                            <Text style={{ fontWeight: 'bold' }}>PAYMENT REMINDER: </Text>
-                            {`As per our agreed credit terms of ${agingSummary.applicableCreditDays || 30} days, an overdue balance of ${formatRupeeAmount(agingSummary.overdueAmount)} is pending for settlement. We kindly request you to review and arrange the payment at your earliest convenience.`}
+                        <View style={styles.overdueNoteRow}>
+                          <Text style={styles.overdueNoteLabel}>
+                            {`Overdue${agingSummary.overdueInvoiceCount > 0 ? ` (${agingSummary.overdueInvoiceCount} Bill${agingSummary.overdueInvoiceCount > 1 ? 's' : ''})` : ''}`}
+                          </Text>
+                          <Text style={styles.overdueNoteVal}>
+                            {`${formatRupeeAmount(agingSummary.overdueAmount)}${agingSummary.maxOverdueDays > 0 ? ` (${agingSummary.maxOverdueDays}d past due)` : ''}`}
                           </Text>
                         </View>
                       )}
                     </View>
                   </View>
-                  <View style={styles.signArea}>
-                    <Text style={styles.signComp}>
-                      {'FOR '}
-                      <Text style={{ color: '#dc2626' }}>{companyName}</Text>
-                    </Text>
-                    <View style={styles.signSpace} />
-                    <View style={styles.signLine}>
-                      <Text style={styles.signLabel}>Authorized Signatory</Text>
-                    </View>
+                </View>
+              </View>
+            ) : (
+              /* Continuation Header on Page 2+ */
+              <View style={styles.contBar}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, width: '62%' }}>
+                  <CompanyBrandMark logoSrc={companyLogo} initials={monogram} compact />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.contComp}>{companyName}</Text>
+                    <Text style={styles.contParty}>{`Account: ${partyName} (${partyCode})`}</Text>
                   </View>
+                </View>
+                <View style={{ width: '36%', alignItems: 'flex-end' }}>
+                  <Text style={styles.contTitle}>STATEMENT OF ACCOUNT</Text>
+                  <Text style={styles.contMeta}>{`Period: ${periodFormatted}  |  Page ${pageNumber} of ${totalPages}`}</Text>
+                </View>
+              </View>
+            )}
+
+            {/* Transactions Table */}
+            <View style={styles.tableBox}>
+              <View style={styles.tableHeaderRow}>
+                <Text style={[styles.th, styles.colIdx]}>#</Text>
+                <Text style={[styles.th, styles.colDate]}>DATE</Text>
+                <Text style={[styles.th, styles.colType]}>TYPE</Text>
+                <Text style={[styles.th, styles.colNo]}>VOUCHER NO</Text>
+                <Text style={[styles.th, styles.colDesc]}>PARTICULARS</Text>
+                <Text style={[styles.th, styles.colDebit]}>DEBIT (₹)</Text>
+                <Text style={[styles.th, styles.colCredit]}>CREDIT (₹)</Text>
+                <Text style={[styles.th, styles.colBal]}>BALANCE (₹)</Text>
+              </View>
+
+              {/* Opening Balance Row on Page 1 */}
+              {isFirstPage && (
+                <View style={styles.openingRow}>
+                  <Text style={[styles.openingTd, styles.colIdx]}>—</Text>
+                  <Text style={[styles.openingTd, styles.colDate]}>{startDateFormatted}</Text>
+                  <Text style={[styles.openingTd, styles.colType]}>Opening</Text>
+                  <Text style={[styles.openingTd, styles.colNo]}>—</Text>
+                  <Text style={[styles.openingTd, styles.colDesc]}>Opening Balance Brought Forward</Text>
+                  <Text style={[styles.openingTd, styles.colDebit]}>
+                    {openingBalanceType === 'Dr' && openingBalance > 0 ? formatAmountNumber(openingBalance) : '-'}
+                  </Text>
+                  <Text style={[styles.openingTd, styles.colCredit]}>
+                    {openingBalanceType === 'Cr' && openingBalance > 0 ? formatAmountNumber(openingBalance) : '-'}
+                  </Text>
+                  <Text style={[styles.openingTd, styles.colBal]}>
+                    {`${formatAmountNumber(openingBalance)} ${openingBalanceType}`}
+                  </Text>
                 </View>
               )}
 
-              {/* Document Footer */}
-              <View style={styles.docFooter}>
-                <Text>{`Computer-Generated Statement  |  Party Code: ${partyCode}`}</Text>
-                <Text>{`Page ${pageNumber} of ${totalPages}`}</Text>
+              {/* Brought Forward Row on Page 2+ */}
+              {!isFirstPage && (
+                <View style={styles.carryRow}>
+                  <View style={styles.carryLabelCol}>
+                    <Text style={styles.carryText}>{`Brought Forward from Page ${pageNumber - 1}`}</Text>
+                  </View>
+                  <Text style={[styles.td, styles.colDebit, { fontWeight: 'bold' }]}>
+                    {formatAmountNumber(carryDebit)}
+                  </Text>
+                  <Text style={[styles.td, styles.colCredit, { fontWeight: 'bold' }]}>
+                    {formatAmountNumber(carryCredit)}
+                  </Text>
+                  <Text style={[styles.td, styles.colBal, { fontWeight: 'bold' }]}>
+                    {`${formatAmountNumber(Math.abs(carryBalance))} ${carryBalanceType}`}
+                  </Text>
+                </View>
+              )}
+
+              {/* Transaction Rows */}
+              {pageRows.map((row, rIdx) => {
+                const globalIdx = offset + rIdx + 1;
+                const isEven = rIdx % 2 === 0;
+                const debitVal = Number(row.rawDebit ?? row.debit ?? 0);
+                const creditVal = Number(row.rawCredit ?? row.credit ?? 0);
+                const balanceVal = Number(row.rawBalance ?? row.balanceNum ?? 0);
+                const rowType = row.voucherType || row.type || 'Entry';
+                const rowDesc = row.description || row.particulars || '—';
+                const balType = row.balanceType || (balanceVal >= 0 ? 'Dr' : 'Cr');
+
+                let subNote = null;
+                if (row.dueDate) {
+                  if (row.isSettled) {
+                    subNote = `Due: ${row.dueDate} • Settled`;
+                  } else if (row.isOverdue && row.overdueDays > 0) {
+                    subNote = `Due: ${row.dueDate} • Overdue ${row.overdueDays}d`;
+                  } else {
+                    subNote = `Due: ${row.dueDate}`;
+                  }
+                }
+
+                return (
+                  <View
+                    key={rIdx}
+                    style={[
+                      styles.tableRow,
+                      isEven ? styles.tableRowEven : styles.tableRowOdd,
+                    ]}
+                  >
+                    <Text style={[styles.td, styles.colIdx, { color: '#64748b' }]}>{globalIdx}</Text>
+                    <Text style={[styles.td, styles.colDate]}>{formatDateDisplay(row.date)}</Text>
+                    <Text style={[styles.td, styles.colType, { color: '#475569' }]}>
+                      {String(rowType).toUpperCase()}
+                    </Text>
+                    <Text style={[styles.td, styles.colNo, { fontWeight: 'bold' }]}>
+                      {row.voucherNo || '—'}
+                    </Text>
+                    <View style={[styles.td, styles.colDesc]}>
+                      <Text>{rowDesc}</Text>
+                      {subNote ? (
+                        <Text style={row.isOverdue && !row.isSettled ? styles.tdSubOverdue : styles.tdSub}>
+                          {subNote}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text
+                      style={[
+                        styles.td,
+                        styles.colDebit,
+                        { color: debitVal > 0 ? '#0f172a' : '#94a3b8', fontWeight: debitVal > 0 ? 'bold' : 'normal' },
+                      ]}
+                    >
+                      {debitVal > 0 ? formatAmountNumber(debitVal) : '-'}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.td,
+                        styles.colCredit,
+                        { color: creditVal > 0 ? '#166534' : '#94a3b8', fontWeight: creditVal > 0 ? 'bold' : 'normal' },
+                      ]}
+                    >
+                      {creditVal > 0 ? formatAmountNumber(creditVal) : '-'}
+                    </Text>
+                    <Text style={[styles.td, styles.colBal, { fontWeight: 'bold' }]}>
+                      {`${formatAmountNumber(Math.abs(balanceVal))} `}
+                      <Text style={{ color: balType === 'Cr' ? '#166534' : '#0f172a' }}>{balType}</Text>
+                    </Text>
+                  </View>
+                );
+              })}
+
+              {/* Carried Forward Row on Intermediate Pages */}
+              {!isLastPage && (
+                <View style={styles.carryRow}>
+                  <View style={styles.carryLabelCol}>
+                    <Text style={styles.carryText}>{`Carried Forward to Page ${pageNumber + 1}`}</Text>
+                  </View>
+                  <Text style={[styles.td, styles.colDebit, { fontWeight: 'bold' }]}>
+                    {formatAmountNumber(carryDebit)}
+                  </Text>
+                  <Text style={[styles.td, styles.colCredit, { color: '#166534', fontWeight: 'bold' }]}>
+                    {formatAmountNumber(carryCredit)}
+                  </Text>
+                  <Text style={[styles.td, styles.colBal, { fontWeight: 'bold' }]}>
+                    {`${formatAmountNumber(Math.abs(carryBalance))} ${carryBalanceType}`}
+                  </Text>
+                </View>
+              )}
+
+              {/* Reconciled Summary Rows on Last Page */}
+              {isLastPage && (
+                <>
+                  <View style={styles.periodTotalRow}>
+                    <View style={styles.gtLabelCol}>
+                      <Text style={styles.gtLabelText}>Period Activity Total (Debits / Credits):</Text>
+                    </View>
+                    <Text style={[styles.td, styles.colDebit, { fontWeight: 'bold' }]}>
+                      {formatAmountNumber(summary?.totalDebit || 0)}
+                    </Text>
+                    <Text style={[styles.td, styles.colCredit, { fontWeight: 'bold', color: '#166534' }]}>
+                      {formatAmountNumber(summary?.totalCredit || 0)}
+                    </Text>
+                    <Text style={[styles.td, styles.colBal, { color: '#64748b' }]}>—</Text>
+                  </View>
+                  <View style={styles.closingTotalRow}>
+                    <View style={styles.gtLabelCol}>
+                      <Text style={styles.gtLabelText}>Closing Balance Carried Forward:</Text>
+                    </View>
+                    <Text style={[styles.td, styles.colDebit, { color: '#64748b' }]}>—</Text>
+                    <Text style={[styles.td, styles.colCredit, { color: '#64748b' }]}>—</Text>
+                    <Text style={[styles.td, styles.colBal, { fontWeight: 'bold', fontSize: 7.8 }]}>
+                      {`${formatRupeeAmount(closingBalanceNum)} ${closingBalanceType}`}
+                    </Text>
+                  </View>
+                </>
+              )}
+            </View>
+
+            {/* Post-Table Details (Flows naturally right after the table — zero awkward middle gap) */}
+            {!isLastPage ? (
+              <Text style={styles.continuationNotice}>{`Continued on Page ${pageNumber + 1}...`}</Text>
+            ) : (
+              <View style={styles.postTableSection}>
+                <View style={styles.wordsStrip}>
+                  <Text style={styles.wordsLabel}>CLOSING BALANCE IN WORDS</Text>
+                  <Text style={styles.wordsValue}>
+                    {`${closingWords} (${closingBalanceType === 'Dr' ? 'Receivable / Debit Balance' : 'Credit Balance'})`}
+                  </Text>
+                </View>
+
+                <View style={styles.notesSignRow}>
+                  <View style={styles.notesBox}>
+                    <Text style={styles.notesHeading}>VERIFICATION & SETTLEMENT TERMS</Text>
+                    <Text style={styles.notesText}>
+                      Please review this statement of account and notify us of any discrepancy within 7 business days from receipt; otherwise this statement shall be considered reconciled and confirmed.
+                    </Text>
+                    {agingSummary?.overdueAmount > 0 && (
+                      <View style={styles.overdueNoticeBox}>
+                        <Text style={styles.overdueNoticeTxt}>
+                          <Text style={{ fontWeight: 'bold' }}>Payment Advisory: </Text>
+                          {`Per agreed credit terms (${agingSummary.applicableCreditDays || 30} days), ${formatRupeeAmount(agingSummary.overdueAmount)} is currently past due. Kindly arrange remittance at your earliest convenience.`}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  <View style={styles.signBox}>
+                    <Text style={styles.signComp}>{`For ${companyName || 'Authorized Issuer'}`}</Text>
+                    <View style={styles.signSpace} />
+                    <View style={styles.signLine}>
+                      <Text style={styles.signLabel}>Authorised Signatory</Text>
+                    </View>
+                  </View>
+                </View>
               </View>
+            )}
+
+            {/* Minimal Pinned Page Footer */}
+            <View style={styles.docFooter}>
+              <Text>{`This is a computer-generated statement  |  Party Code: ${partyCode}  |  Generated: ${genDate}`}</Text>
+              <Text>{`Page ${pageNumber} of ${totalPages}`}</Text>
             </View>
           </Page>
         );

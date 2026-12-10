@@ -1,6 +1,7 @@
 import React from 'react';
 import { pdf } from '@react-pdf/renderer';
 import PartyLedgerPdfDocument from './components/PartyLedgerPdfDocument';
+import { resolvePdfSafeLogoDataUri } from './utils/statementHelpers';
 
 /**
  * Exports Party Ledger to razor-sharp vector PDF using @react-pdf/renderer.
@@ -17,8 +18,19 @@ import PartyLedgerPdfDocument from './components/PartyLedgerPdfDocument';
 export const exportToPdf = async (config, fileName = 'Party_Ledger') => {
   const safeFileName = `${fileName.replace(/[/\\?%*:|"<>]/g, '_')}.pdf`;
 
+  const resolvedLogo = await resolvePdfSafeLogoDataUri(
+    config?.company?.logo || config?.company?.logoUrl || null
+  );
+  const resolvedConfig = {
+    ...config,
+    company: {
+      ...(config?.company || {}),
+      logo: resolvedLogo,
+    },
+  };
+
   // Generate pure vector PDF blob in the browser
-  const blob = await pdf(<PartyLedgerPdfDocument config={config} />).toBlob();
+  const blob = await pdf(<PartyLedgerPdfDocument config={resolvedConfig} />).toBlob();
 
   // Capture into browser download history via native <a> download click
   const url = window.URL.createObjectURL(blob);

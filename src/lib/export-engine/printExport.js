@@ -1,96 +1,515 @@
 /**
- * Universal Native Print & PDF Driver (Option C: Enterprise Framed Design).
- * Generates an isolated, print-optimized A4 HTML document matching Option C,
- * attaches standard print stylesheets, triggers window.print(), and cleans up the DOM.
- * 
+ * Enterprise Native Print Driver (Consistent with PartyLedgerPdfDocument.jsx)
+ * Generates an isolated, print-optimized A4 HTML document, triggers window.print(),
+ * and cleans up the DOM.
+ *
  * @param {object} config - Normalized Report Config
  * @returns {Promise<{ success: boolean }>}
  */
+import { APP_NAME } from '../../config/branding';
+import {
+  amountToWords,
+  formatAmountNumber,
+  formatRupeeAmount,
+  formatDateDisplay,
+  getCompanyMonogram,
+  escapeHtml,
+} from './utils/statementHelpers';
 
-const formatIndianCurrency = (val) => {
-  if (val === null || val === undefined || val === '') return '—';
-  if (typeof val === 'string') {
-    const cleaned = val.replace(/[₹'"]/g, '').trim();
-    const num = Number(cleaned.replace(/,/g, ''));
-    if (!isNaN(num) && cleaned !== '') {
-      return num.toLocaleString('en-IN', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
+export const buildPrintStatementHtml = (config = {}) => {
+  const {
+    title = 'STATEMENT OF ACCOUNT',
+    company = {},
+    party = {},
+    period = {},
+    openingBalance = 0,
+    openingBalanceType = 'Dr',
+    summary = {},
+    agingSummary = null,
+    rows = [],
+    orientation = 'portrait',
+  } = config;
+
+  const companyNameRaw = (company?.name || '').toUpperCase();
+  const companyName = escapeHtml(companyNameRaw);
+  const companyTradeName = escapeHtml(company?.tradeName || '');
+  const companyAddress = escapeHtml(company?.address || '');
+  const companyGstin = escapeHtml(company?.gstin || '');
+  const companyPan = escapeHtml(company?.pan || '');
+  const companyContact = [
+    company?.phone ? `Ph: ${escapeHtml(company.phone)}` : null,
+    company?.email ? `Email: ${escapeHtml(company.email)}` : null,
+  ].filter(Boolean).join(' &nbsp;|&nbsp; ');
+  const companyLogo = typeof company?.logo === 'string' && company.logo.trim() ? company.logo.trim() : '';
+  const monogram = escapeHtml(getCompanyMonogram(company?.name || 'KS'));
+
+  const partyName = escapeHtml((party?.legalName || party?.displayName || 'Client Party').toUpperCase());
+  const partyCode = escapeHtml(party?.partyCode || '—');
+  const partyAddress = escapeHtml(party?.address || '—');
+  const partyGstin = escapeHtml(party?.gstin || 'Unregistered');
+  const partyStateCode = escapeHtml(party?.stateCode || (party?.gstin ? party.gstin.slice(0, 2) : '—'));
+  const partyPan = escapeHtml(party?.panNumber || party?.pan || (party?.gstin && party.gstin.length >= 12 ? party.gstin.slice(2, 12) : '—'));
+  const partyContact = [party?.contactPerson, party?.mobile, party?.email].filter(Boolean).map(escapeHtml).join(' &nbsp;|&nbsp; ') || '—';
+
+  const startDateFormatted = formatDateDisplay(period?.startDate);
+  const endDateFormatted = formatDateDisplay(period?.endDate);
+  const periodFormatted = `${startDateFormatted} to ${endDateFormatted}`;
+  const genDate = formatDateDisplay(new Date());
+
+  const closingBalanceNum = summary?.netClosingBalance ?? 0;
+  const closingBalanceType = summary?.closingBalanceType || 'Dr';
+  const closingWords = escapeHtml(amountToWords(closingBalanceNum));
+  const creditDaysText = agingSummary?.applicableCreditDays > 0
+    ? `${agingSummary.applicableCreditDays} Days`
+    : 'Standard / Immediate';
+
+  const dataRows = rows.length > 0 && rows[0].isOpening ? rows.slice(1) : rows;
+  const companyTaxLine = [
+    companyGstin ? `GSTIN: ${companyGstin}` : null,
+    companyPan ? `PAN: ${companyPan}` : null,
+  ].filter(Boolean).join(' &nbsp;|&nbsp; ');
+
+  const overdueSummaryHtml = agingSummary?.overdueAmount > 0 ? `
+    <div class="overdue-note-row">
+      <span class="overdue-note-label">Overdue${agingSummary.overdueInvoiceCount > 0 ? ` (${agingSummary.overdueInvoiceCount} Bill${agingSummary.overdueInvoiceCount > 1 ? 's' : ''})` : ''}</span>
+      <span class="overdue-note-val">${escapeHtml(formatRupeeAmount(agingSummary.overdueAmount))}${agingSummary.maxOverdueDays > 0 ? ` (${agingSummary.maxOverdueDays}d past due)` : ''}</span>
+    </div>
+  ` : '';
+
+  const overdueAdvisoryHtml = agingSummary?.overdueAmount > 0 ? `
+    <div class="overdue-notice-box">
+      <strong>Payment Advisory:</strong> Per agreed credit terms (${agingSummary.applicableCreditDays || 30} days), ${escapeHtml(formatRupeeAmount(agingSummary.overdueAmount))} is currently past due. Kindly arrange remittance at your earliest convenience.
+    </div>
+  ` : '';
+
+  const rowsHtml = dataRows.map((row, idx) => {
+    const debitVal = Number(row.rawDebit ?? row.debit ?? 0);
+    const creditVal = Number(row.rawCredit ?? row.credit ?? 0);
+    const balanceVal = Number(row.rawBalance ?? row.balanceNum ?? 0);
+    const rowType = escapeHtml(String(row.voucherType || row.type || 'Entry').toUpperCase());
+    const rowDesc = escapeHtml(row.description || row.particulars || '—');
+    const balType = row.balanceType || (balanceVal >= 0 ? 'Dr' : 'Cr');
+
+    let subNoteHtml = '';
+    if (row.dueDate) {
+      const dueStr = escapeHtml(formatDateDisplay(row.dueDate));
+      if (row.isSettled) {
+        subNoteHtml = `<div class="td-sub">Due: ${dueStr} &bull; Settled</div>`;
+      } else if (row.isOverdue && row.overdueDays > 0) {
+        subNoteHtml = `<div class="td-sub td-sub-overdue">Due: ${dueStr} &bull; Overdue ${Number(row.overdueDays)}d</div>`;
+      } else {
+        subNoteHtml = `<div class="td-sub">Due: ${dueStr}</div>`;
+      }
     }
-    return cleaned;
-  }
-  const num = Number(val);
-  if (isNaN(num)) return String(val);
-  return num.toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+
+    return `
+      <tr class="${idx % 2 === 0 ? 'row-even' : 'row-odd'}">
+        <td class="col-idx num muted">${idx + 1}</td>
+        <td class="col-date num">${escapeHtml(formatDateDisplay(row.date))}</td>
+        <td class="col-type muted-dark">${rowType}</td>
+        <td class="col-no num fw-bold">${escapeHtml(row.voucherNo || '—')}</td>
+        <td class="col-desc">
+          <div>${rowDesc}</div>
+          ${subNoteHtml}
+        </td>
+        <td class="col-debit num ${debitVal > 0 ? 'fw-bold ink' : 'muted'}">${debitVal > 0 ? escapeHtml(formatAmountNumber(debitVal)) : '-'}</td>
+        <td class="col-credit num ${creditVal > 0 ? 'fw-bold credit-ink' : 'muted'}">${creditVal > 0 ? escapeHtml(formatAmountNumber(creditVal)) : '-'}</td>
+        <td class="col-bal num fw-bold">${escapeHtml(formatAmountNumber(Math.abs(balanceVal)))} <span class="${balType === 'Cr' ? 'credit-ink' : 'ink'}">${balType}</span></td>
+      </tr>
+    `;
+  }).join('');
+
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>${partyName} - ${escapeHtml(title)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <style>
+    @page {
+      size: A4 ${orientation || 'portrait'};
+      margin: 10mm 11mm;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #0f172a;
+      background: #ffffff;
+      font-size: 7.4pt;
+      -webkit-font-smoothing: antialiased;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+    .sheet {
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100vh - 20mm);
+      background: #ffffff;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    .fw-bold { font-weight: 700; }
+    .ink { color: #0f172a; }
+    .credit-ink { color: #166534; }
+    .muted { color: #94a3b8; }
+    .muted-dark { color: #475569; }
+
+    /* Letterhead */
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #0f172a;
+    }
+    .company-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 64%;
+    }
+    .company-logo-img {
+      max-width: 68px;
+      max-height: 42px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      flex-shrink: 0;
+    }
+    .company-info { flex: 1; min-width: 0; }
+    .co-name { font-size: 12.5pt; font-weight: 700; color: #0f172a; letter-spacing: 0.2px; }
+    .co-sub { font-size: 7pt; font-weight: 700; color: #334155; margin-top: 1px; }
+    .co-meta { font-size: 6.8pt; color: #475569; line-height: 1.4; margin-top: 1.5px; }
+    .doc-title-box { text-align: right; width: 34%; }
+    .doc-title-txt { font-size: 13pt; font-weight: 700; color: #0f172a; letter-spacing: 0.6px; }
+    .doc-sub-period { font-size: 7.4pt; font-weight: 700; color: #1e293b; margin-top: 3px; }
+    .doc-meta-sub { font-size: 6.7pt; color: #64748b; margin-top: 2px; }
+
+    /* Account Holder & Account Summary */
+    .overview-row {
+      display: flex;
+      gap: 14px;
+      margin-top: 10px;
+      margin-bottom: 12px;
+    }
+    .party-box { flex: 1.15; padding-top: 2px; padding-right: 8px; }
+    .section-eyebrow-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 3px;
+      margin-bottom: 5px;
+      border-bottom: 1px solid #cbd5e1;
+    }
+    .section-eyebrow { font-size: 6.4pt; font-weight: 700; color: #64748b; letter-spacing: 0.7px; }
+    .party-code-tag {
+      font-size: 6.5pt;
+      font-weight: 700;
+      color: #0f172a;
+      background: #f1f5f9;
+      padding: 1px 6px;
+      border-radius: 2px;
+    }
+    .party-name { font-size: 9.5pt; font-weight: 700; color: #0f172a; margin-bottom: 2.5px; }
+    .party-text { font-size: 7pt; color: #334155; line-height: 1.4; }
+    .party-meta-line { font-size: 6.8pt; color: #475569; margin-top: 2px; }
+
+    .summary-card {
+      flex: 0.95;
+      border: 1px solid #cbd5e1;
+      border-radius: 2px;
+      background: #ffffff;
+    }
+    .summary-card-header {
+      background: #f1f5f9;
+      padding: 4px 8px;
+      border-bottom: 1px solid #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .summary-card-title { font-size: 6.5pt; font-weight: 700; color: #0f172a; letter-spacing: 0.6px; }
+    .summary-card-terms { font-size: 6.3pt; color: #475569; }
+    .summary-card-body { padding: 4px 8px; }
+    .summary-line { display: flex; justify-content: space-between; align-items: center; padding: 2.2px 0; }
+    .summary-label { font-size: 7pt; color: #475569; }
+    .summary-value { font-size: 7.4pt; font-weight: 700; color: #0f172a; }
+    .summary-divider { border-top: 1px solid #cbd5e1; margin: 2.5px 0; }
+    .summary-closing-row { display: flex; justify-content: space-between; align-items: center; padding: 2.5px 0 1.5px; }
+    .summary-closing-label { font-size: 7.5pt; font-weight: 700; color: #0f172a; }
+    .summary-closing-value { font-size: 8.6pt; font-weight: 700; color: #0f172a; }
+    .overdue-note-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 2px;
+      padding-top: 2.5px;
+      border-top: 0.6px solid #e2e8f0;
+    }
+    .overdue-note-label, .overdue-note-val { font-size: 6.6pt; color: #991b1b; font-weight: 700; }
+
+    /* Table */
+    .comm-table {
+      width: 100%;
+      border-collapse: collapse;
+      border-top: 1px solid #0f172a;
+      table-layout: fixed;
+      font-size: 7pt;
+    }
+    .comm-table thead tr { background: #1e293b; color: #ffffff; }
+    .comm-table th {
+      padding: 5px 4px;
+      font-size: 6.4pt;
+      font-weight: 700;
+      letter-spacing: 0.35px;
+      text-align: left;
+      color: #ffffff;
+    }
+    .comm-table td {
+      padding: 4.5px 4px;
+      border-bottom: 0.6px solid #e2e8f0;
+      color: #1e293b;
+      vertical-align: top;
+    }
+    .comm-table tr.opening-row { background: #f1f5f9; font-weight: 700; color: #0f172a; }
+    .comm-table tr.opening-row td { border-bottom: 1px solid #cbd5e1; color: #0f172a; }
+    .comm-table tr.row-even { background: #ffffff; }
+    .comm-table tr.row-odd { background: #f8fafc; }
+    .td-sub { font-size: 5.9pt; color: #64748b; margin-top: 1.5px; }
+    .td-sub-overdue { color: #991b1b; }
+
+    .col-idx { width: 4%; text-align: center !important; }
+    .col-date { width: 11%; }
+    .col-type { width: 10%; }
+    .col-no { width: 13%; }
+    .col-desc { width: 25%; }
+    .col-debit { width: 11.5%; text-align: right !important; }
+    .col-credit { width: 11.5%; text-align: right !important; }
+    .col-bal { width: 14%; text-align: right !important; padding-right: 5px !important; }
+
+    .comm-table tfoot tr.period-total-row {
+      background: #ffffff;
+      border-top: 1.2px solid #334155;
+      border-bottom: 0.6px solid #cbd5e1;
+      font-weight: 700;
+    }
+    .comm-table tfoot tr.closing-total-row {
+      background: #f1f5f9;
+      border-bottom: 1.8px solid #0f172a;
+      font-weight: 700;
+    }
+    .gt-label { text-align: right; padding-right: 8px !important; font-size: 7.2pt; font-weight: 700; color: #0f172a; }
+
+    /* Natural Post-Table Settlement Section */
+    .post-table-section { margin-top: 12px; page-break-inside: avoid; }
+    .words-strip {
+      padding: 5px 8px;
+      background: #f8fafc;
+      border: 0.8px solid #cbd5e1;
+      border-radius: 2px;
+    }
+    .words-label { font-size: 6.4pt; color: #64748b; font-weight: 700; letter-spacing: 0.4px; }
+    .words-value { font-size: 7.4pt; font-weight: 700; color: #0f172a; margin-top: 1.5px; }
+
+    .notes-sign-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .notes-box { flex: 1.4; }
+    .notes-heading { font-size: 6.5pt; font-weight: 700; color: #0f172a; letter-spacing: 0.5px; margin-bottom: 3px; }
+    .notes-text { font-size: 6.6pt; color: #475569; line-height: 1.4; }
+    .overdue-notice-box {
+      margin-top: 6px;
+      padding: 4.5px 7px;
+      background: #fef2f2;
+      border-left: 2px solid #991b1b;
+      font-size: 6.7pt;
+      color: #7f1d1d;
+      line-height: 1.35;
+    }
+    .sign-box {
+      flex: 0.75;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      padding-top: 2px;
+    }
+    .sign-comp { font-size: 7pt; font-weight: 700; color: #0f172a; text-align: right; }
+    .sign-space { height: 30px; }
+    .sign-line {
+      border-top: 0.8px solid #475569;
+      width: 135px;
+      padding-top: 3px;
+      text-align: center;
+      font-size: 6.6pt;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    .doc-footer {
+      margin-top: auto;
+      padding-top: 6px;
+      border-top: 0.8px solid #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      font-size: 6.3pt;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="header-bar">
+      <div class="company-wrap">
+        ${companyLogo
+          ? `<img class="company-logo-img" src="${escapeHtml(companyLogo)}" alt="${companyName || 'Firm'} Logo" onerror="this.style.display='none'" />`
+          : `<svg width="36" height="36" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+          <rect x="4" y="4" width="92" height="92" rx="12" fill="#0f172a" />
+          <rect x="11" y="11" width="78" height="78" rx="8" fill="none" stroke="#94a3b8" stroke-width="2" />
+          <text x="50" y="61" font-size="34" font-weight="bold" fill="#ffffff" text-anchor="middle">${monogram}</text>
+        </svg>`
+        }
+        <div class="company-info">
+          <div class="co-name">${companyName}</div>
+          ${companyTradeName ? `<div class="co-sub">${companyTradeName}</div>` : ''}
+          ${companyAddress ? `<div class="co-meta">${companyAddress}</div>` : ''}
+          ${companyTaxLine ? `<div class="co-meta">${companyTaxLine}</div>` : ''}
+          ${companyContact ? `<div class="co-meta">${companyContact}</div>` : ''}
+        </div>
+      </div>
+
+      <div class="doc-title-box">
+        <div class="doc-title-txt">${escapeHtml(title)}</div>
+        <div class="doc-sub-period">Period: ${escapeHtml(periodFormatted)}</div>
+        <div class="doc-meta-sub">Statement Date: ${escapeHtml(genDate)}</div>
+        <div class="doc-meta-sub">Currency: INR (₹)</div>
+      </div>
+    </div>
+
+    <div class="overview-row">
+      <div class="party-box">
+        <div class="section-eyebrow-row">
+          <span class="section-eyebrow">ACCOUNT HOLDER</span>
+          <span class="party-code-tag">CODE: ${partyCode}</span>
+        </div>
+        <div class="party-name">${partyName}</div>
+        <div class="party-text">${partyAddress}</div>
+        <div class="party-meta-line">GSTIN: ${partyGstin} &nbsp;|&nbsp; State: ${partyStateCode} &nbsp;|&nbsp; PAN: ${partyPan}</div>
+        <div class="party-meta-line">Contact: ${partyContact}</div>
+      </div>
+
+      <div class="summary-card">
+        <div class="summary-card-header">
+          <span class="summary-card-title">ACCOUNT SUMMARY</span>
+          <span class="summary-card-terms">Terms: ${escapeHtml(creditDaysText)}</span>
+        </div>
+        <div class="summary-card-body">
+          <div class="summary-line">
+            <span class="summary-label">Opening Balance (b/f)</span>
+            <span class="summary-value num">${escapeHtml(formatRupeeAmount(openingBalance))} ${escapeHtml(openingBalanceType)}</span>
+          </div>
+          <div class="summary-line">
+            <span class="summary-label">(+) Total Invoiced (Debits)</span>
+            <span class="summary-value num">${escapeHtml(formatRupeeAmount(summary?.totalDebit || 0))}</span>
+          </div>
+          <div class="summary-line">
+            <span class="summary-label">(-) Total Received (Credits)</span>
+            <span class="summary-value num">${escapeHtml(formatRupeeAmount(summary?.totalCredit || 0))}</span>
+          </div>
+          <div class="summary-divider"></div>
+          <div class="summary-closing-row">
+            <span class="summary-closing-label">${closingBalanceType === 'Dr' ? 'Closing Balance Due' : 'Closing Credit Balance'}</span>
+            <span class="summary-closing-value num">${escapeHtml(formatRupeeAmount(closingBalanceNum))} ${escapeHtml(closingBalanceType)}</span>
+          </div>
+          ${overdueSummaryHtml}
+        </div>
+      </div>
+    </div>
+
+    <table class="comm-table">
+      <thead>
+        <tr>
+          <th class="col-idx">#</th>
+          <th class="col-date">DATE</th>
+          <th class="col-type">TYPE</th>
+          <th class="col-no">VOUCHER NO</th>
+          <th class="col-desc">PARTICULARS</th>
+          <th class="col-debit num">DEBIT (₹)</th>
+          <th class="col-credit num">CREDIT (₹)</th>
+          <th class="col-bal num">BALANCE (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="opening-row">
+          <td class="col-idx">—</td>
+          <td class="col-date num">${escapeHtml(startDateFormatted)}</td>
+          <td class="col-type">Opening</td>
+          <td class="col-no">—</td>
+          <td class="col-desc">Opening Balance Brought Forward</td>
+          <td class="col-debit num">${openingBalanceType === 'Dr' && openingBalance > 0 ? escapeHtml(formatAmountNumber(openingBalance)) : '-'}</td>
+          <td class="col-credit num">${openingBalanceType === 'Cr' && openingBalance > 0 ? escapeHtml(formatAmountNumber(openingBalance)) : '-'}</td>
+          <td class="col-bal num">${escapeHtml(formatAmountNumber(openingBalance))} ${escapeHtml(openingBalanceType)}</td>
+        </tr>
+        ${rowsHtml}
+      </tbody>
+      <tfoot>
+        <tr class="period-total-row">
+          <td colspan="5" class="gt-label">Period Activity Total (Debits / Credits):</td>
+          <td class="col-debit num">${escapeHtml(formatAmountNumber(summary?.totalDebit || 0))}</td>
+          <td class="col-credit num credit-ink">${escapeHtml(formatAmountNumber(summary?.totalCredit || 0))}</td>
+          <td class="col-bal num muted">—</td>
+        </tr>
+        <tr class="closing-total-row">
+          <td colspan="5" class="gt-label">Closing Balance Carried Forward:</td>
+          <td class="col-debit num muted">—</td>
+          <td class="col-credit num muted">—</td>
+          <td class="col-bal num" style="font-size: 7.8pt;">${escapeHtml(formatRupeeAmount(closingBalanceNum))} ${escapeHtml(closingBalanceType)}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="post-table-section">
+      <div class="words-strip">
+        <div class="words-label">CLOSING BALANCE IN WORDS</div>
+        <div class="words-value">${closingWords} (${closingBalanceType === 'Dr' ? 'Receivable / Debit Balance' : 'Credit Balance'})</div>
+      </div>
+
+      <div class="notes-sign-row">
+        <div class="notes-box">
+          <div class="notes-heading">VERIFICATION & SETTLEMENT TERMS</div>
+          <div class="notes-text">
+            Please review this statement of account and notify us of any discrepancy within 7 business days from receipt; otherwise this statement shall be considered reconciled and confirmed.
+          </div>
+          ${overdueAdvisoryHtml}
+        </div>
+
+        <div class="sign-box">
+          <div class="sign-comp">For ${companyName || 'Authorized Issuer'}</div>
+          <div class="sign-space"></div>
+          <div class="sign-line">Authorised Signatory</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="doc-footer">
+      <span>This is a computer-generated statement &nbsp;|&nbsp; Party Code: ${partyCode} &nbsp;|&nbsp; Generated: ${escapeHtml(genDate)}</span>
+      <span>${escapeHtml(APP_NAME)}</span>
+    </div>
+  </div>
+</body>
+</html>
+  `;
 };
-
-const formatDateDisplay = (dateStr) => {
-  if (!dateStr) return '—';
-  if (typeof dateStr === 'string' && dateStr.length <= 11 && !dateStr.includes('T')) {
-    return dateStr;
-  }
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return String(dateStr).slice(0, 10);
-  const day = String(d.getDate()).padStart(2, '0');
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const month = months[d.getMonth()];
-  const year = d.getFullYear();
-  return `${day}-${month}-${year}`;
-};
-
-function amountToWords(num) {
-  if (!num || isNaN(num) || Number(num) === 0) return 'Zero Only';
-  const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
-  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-
-  function inWords(n) {
-    if ((n = n.toString()).length > 9) return 'Overflow';
-    const n_array = ('000000000' + n).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/);
-    if (!n_array) return '';
-    let str = '';
-    str += Number(n_array[1]) !== 0 ? (a[Number(n_array[1])] || b[n_array[1][0]] + ' ' + a[n_array[1][1]]) + 'Crore ' : '';
-    str += Number(n_array[2]) !== 0 ? (a[Number(n_array[2])] || b[n_array[2][0]] + ' ' + a[n_array[2][1]]) + 'Lakh ' : '';
-    str += Number(n_array[3]) !== 0 ? (a[Number(n_array[3])] || b[n_array[3][0]] + ' ' + a[n_array[3][1]]) + 'Thousand ' : '';
-    str += Number(n_array[4]) !== 0 ? (a[Number(n_array[4])] || b[n_array[4][0]] + ' ' + a[n_array[4][1]]) + 'Hundred ' : '';
-    str += Number(n_array[5]) !== 0 ? ((str !== '') ? 'and ' : '') + (a[Number(n_array[5])] || b[n_array[5][0]] + ' ' + a[n_array[5][1]]) : '';
-    return str.trim();
-  }
-
-  const parts = Math.abs(Number(num)).toFixed(2).split('.');
-  const integerPart = Number(parts[0]);
-  const decimalPart = Number(parts[1]);
-
-  let result = inWords(integerPart);
-  if (!result) result = 'Zero';
-
-  if (decimalPart > 0) {
-    result += ' and ' + inWords(decimalPart) + ' Paise';
-  }
-  return result + ' Only';
-}
 
 export const exportToPrint = async (config) => {
   return new Promise((resolve, reject) => {
     try {
-      const {
-        title = 'STATEMENT OF ACCOUNT',
-        company = {},
-        party = {},
-        period = {},
-        openingBalance = 0,
-        openingBalanceType = 'Dr',
-        summary = {},
-        columns = [],
-        rows = [],
-        summaryRows = [],
-        orientation = 'portrait',
-      } = config;
-
-      // 1. Create hidden iframe
       const iframe = document.createElement('iframe');
       iframe.style.position = 'fixed';
       iframe.style.top = '-9999px';
@@ -101,530 +520,42 @@ export const exportToPrint = async (config) => {
       document.body.appendChild(iframe);
 
       const doc = iframe.contentDocument || iframe.contentWindow.document;
-
-      const companyName = (company?.name || '').toUpperCase();
-      const companyAddress = company?.address || '';
-      const companyGstin = company?.gstin || '';
-      const companyPhone = company?.phone || '';
-
-      const partyName = (party?.legalName || party?.displayName || 'Client Party').toUpperCase();
-      const partyGstin = party?.gstin || 'Unregistered';
-      const partyCode = party?.partyCode || '—';
-      const partyAddress = party?.address || '—';
-      const partyContact = party?.mobile || party?.email || '—';
-
-      const startDateFormatted = formatDateDisplay(period?.startDate);
-      const endDateFormatted = formatDateDisplay(period?.endDate);
-      const periodText = startDateFormatted && endDateFormatted
-        ? `${startDateFormatted} to ${endDateFormatted}`
-        : 'All Transactions';
-
-      const closingBalance = summary?.netClosingBalance ?? 0;
-      const closingBalanceType = summary?.closingBalanceType || 'Dr';
-      const wordsStr = amountToWords(closingBalance) + ` (${closingBalanceType === 'Dr' ? 'Debit' : 'Credit'} Balance);`;
-
-      const now = new Date();
-      const generatedStr = `${now.toLocaleDateString('en-GB')} ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`;
-
-      // 2. Generate Option C HTML content
-      const html = `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>${partyName} - ${title}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <style>
-    @page {
-      size: A4 ${orientation || 'portrait'};
-      margin: 8mm 9mm 8mm 9mm;
-    }
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #1e293b;
-      background: #ffffff;
-      -webkit-font-smoothing: antialiased;
-      print-color-adjust: exact;
-      -webkit-print-color-adjust: exact;
-    }
-    .doc-frame {
-      border: 1.5px solid #cbd5e1;
-      border-top: 3.5px solid #dc2626;
-      border-radius: 4px;
-      display: flex;
-      flex-direction: column;
-      background: #ffffff;
-      overflow: hidden;
-      min-height: calc(100vh - 16mm);
-    }
-    .num {
-      font-family: 'JetBrains Mono', monospace;
-      font-feature-settings: 'tnum';
-      font-variant-numeric: tabular-nums;
-    }
-    .debit-val { color: #1d4ed8 !important; font-weight: 600; }
-    .credit-val { color: #15803d !important; font-weight: 600; }
-    .dr-badge { font-size: 6.2pt; font-weight: 700; color: #dc2626; margin-left: 2px; }
-    .cr-badge { font-size: 6.2pt; font-weight: 700; color: #15803d; margin-left: 2px; }
-
-    /* Top Bar */
-    .top-bar {
-      padding: 6px 10px;
-      border-bottom: 1.5px solid #cbd5e1;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: #ffffff;
-    }
-    .brand-group {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .brand-logo-wrap {
-      width: 44px;
-      height: 44px;
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .co-name {
-      font-size: 13pt;
-      font-weight: 800;
-      color: #dc2626;
-      letter-spacing: 0.3px;
-      text-transform: uppercase;
-      line-height: 1.1;
-    }
-    .co-sub {
-      font-size: 6.8pt;
-      font-weight: 600;
-      color: #475569;
-      margin-top: 2px;
-    }
-    .co-tax {
-      font-size: 6.6pt;
-      color: #64748b;
-      margin-top: 2px;
-    }
-    .co-tax strong { color: #1e293b; }
-    .doc-title-box { text-align: right; }
-    .doc-title-txt {
-      font-size: 12.5pt;
-      font-weight: 800;
-      color: #0f172a;
-      text-transform: uppercase;
-      letter-spacing: 0.2px;
-    }
-    .period-chip {
-      display: inline-block;
-      background: #fef2f2;
-      border: 1px solid #fecdd3;
-      color: #dc2626;
-      font-size: 6.8pt;
-      font-weight: 700;
-      padding: 1.5px 6px;
-      border-radius: 3px;
-      margin-top: 3px;
-    }
-    .doc-meta-sub {
-      font-size: 6.5pt;
-      color: #64748b;
-      margin-top: 2px;
-    }
-
-    /* Party & 4-KPI Grid */
-    .meta-grid {
-      display: flex;
-      border-bottom: 1px solid #cbd5e1;
-      background: #ffffff;
-    }
-    .party-cell {
-      flex: 1.15;
-      padding: 6px 9px;
-      border-right: 1px solid #cbd5e1;
-    }
-    .sec-tag {
-      font-size: 6.2pt;
-      font-weight: 700;
-      text-transform: uppercase;
-      color: #dc2626;
-      letter-spacing: 0.4px;
-      margin-bottom: 2px;
-      display: flex;
-      justify-content: space-between;
-    }
-    .party-name {
-      font-size: 8.8pt;
-      font-weight: 700;
-      color: #0f172a;
-      margin-bottom: 2px;
-    }
-    .party-text {
-      font-size: 6.7pt;
-      color: #475569;
-      line-height: 1.35;
-    }
-    .party-text strong { color: #1e293b; }
-
-    /* 4-KPI Metric Grid: Neutral background #fafbfc for ALL boxes per user instruction */
-    .kpi-strip {
-      flex: 1.15;
-      display: flex;
-      flex-direction: column;
-      background: #fafbfc;
-    }
-    .kpi-row {
-      display: flex;
-      flex: 1;
-      border-bottom: 1px solid #e2e8f0;
-    }
-    .kpi-row:last-child {
-      border-bottom: none;
-    }
-    .kpi-item {
-      flex: 1;
-      padding: 4px 7px;
-      border-right: 1px solid #e2e8f0;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      background: #fafbfc;
-    }
-    .kpi-item:last-child {
-      border-right: none;
-    }
-    .kpi-lbl {
-      font-size: 5.9pt;
-      font-weight: 600;
-      text-transform: uppercase;
-      color: #64748b;
-      letter-spacing: 0.2px;
-    }
-    .kpi-val {
-      font-size: 7.8pt;
-      font-weight: 700;
-      margin-top: 1px;
-    }
-
-    /* Table */
-    .table-box {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-    }
-    .comm-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 6.8pt;
-      table-layout: fixed;
-    }
-    .comm-table thead tr {
-      background: #fef2f2;
-      border-top: 1.2px solid #fecdd3;
-      border-bottom: 1.8px solid #dc2626;
-    }
-    .comm-table th {
-      padding: 3.5px 4px;
-      font-size: 6.4pt;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.25px;
-      color: #991b1b;
-      text-align: left;
-      border-right: 1px solid #fee2e2;
-    }
-    .comm-table th:last-child { border-right: none; }
-    .comm-table th.num { text-align: right; }
-    .comm-table td {
-      padding: 2.2px 4px;
-      border-bottom: 1px solid #e2e8f0;
-      border-right: 1px solid #f1f5f9;
-      color: #1e293b;
-      vertical-align: middle;
-      line-height: 1.2;
-      white-space: nowrap;
-    }
-    .comm-table td:last-child { border-right: none; }
-    .comm-table tbody tr:nth-child(even) { background: #fafbfc; }
-    .comm-table tr.opening-row { background: #fffdf5 !important; font-weight: 600; }
-    .comm-table tr.opening-row td { border-bottom: 1px solid #fef08a; color: #854d0e; }
-
-    .col-idx { width: 3%; text-align: center; }
-    .col-date { width: 10%; text-align: center; }
-    .col-type { width: 12%; }
-    .col-no { width: 13%; }
-    .col-desc { width: 27%; overflow: hidden; text-overflow: ellipsis; }
-    .col-debit { width: 11%; text-align: right; }
-    .col-credit { width: 11%; text-align: right; }
-    .col-bal { width: 13%; text-align: right; font-weight: 600; padding-right: 8px; }
-
-    /* Grand Total CA Double Underline */
-    .comm-table tfoot tr {
-      background: #fef2f2;
-      font-weight: 700;
-      border-top: 1.2px solid #fecdd3;
-      border-bottom: 2px double #dc2626;
-    }
-    .comm-table tfoot td {
-      padding: 3.5px 4px;
-      color: #0f172a;
-      border-right: 1px solid #fee2e2;
-    }
-    .comm-table tfoot td:last-child { border-right: none; padding-right: 8px; }
-    .comm-table tfoot .debit-val { color: #1d4ed8 !important; }
-    .comm-table tfoot .credit-val { color: #15803d !important; }
-    .comm-table tfoot .dr-badge { color: #dc2626 !important; }
-
-    /* Bottom Settlement Block */
-    .bottom-box {
-      display: flex;
-      border-top: 1px solid #cbd5e1;
-      background: #ffffff;
-      page-break-inside: avoid;
-    }
-    .words-area {
-      flex: 1.35;
-      padding: 6px 9px;
-      border-right: 1px solid #cbd5e1;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .words-txt {
-      font-size: 6.8pt;
-      color: #334155;
-      margin-bottom: 4px;
-    }
-    .words-txt strong { color: #0f172a; }
-    .terms-txt {
-      font-size: 6.3pt;
-      color: #64748b;
-      line-height: 1.35;
-    }
-    .terms-tag {
-      font-size: 6.2pt;
-      font-weight: 700;
-      color: #dc2626;
-      text-transform: uppercase;
-      margin-bottom: 1.5px;
-    }
-
-    .sign-area {
-      flex: 0.85;
-      padding: 6px 9px;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      align-items: center;
-      background: #fafbfc;
-    }
-    .sign-comp {
-      font-size: 7.2pt;
-      font-weight: 700;
-      color: #0f172a;
-      text-transform: uppercase;
-    }
-    .sign-space { height: 26px; }
-    .sign-line {
-      border-top: 1px dashed #ef4444;
-      width: 140px;
-      padding-top: 2px;
-      font-size: 6.6pt;
-      font-weight: 600;
-      color: #64748b;
-    }
-
-    .doc-footer {
-      padding: 3px 9px;
-      border-top: 1px solid #e2e8f0;
-      display: flex;
-      justify-content: space-between;
-      font-size: 6.2pt;
-      color: #94a3b8;
-      background: #ffffff;
-    }
-  </style>
-</head>
-<body>
-  <div class="doc-frame">
-    <!-- Top Bar -->
-    <div class="top-bar">
-      <div class="brand-group">
-        <div class="brand-logo-wrap">
-          <svg width="44" height="44" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="emblemGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#dc2626"/>
-                <stop offset="100%" stop-color="#991b1b"/>
-              </linearGradient>
-            </defs>
-            <rect width="100" height="100" rx="20" fill="url(#emblemGrad)"/>
-            <path d="M50 14 L55 24 L66 22 L67 33 L78 35 L75 46 L84 51 L78 60 L84 68 L74 72 L74 83 L63 82 L59 92 L50 87 L41 92 L37 82 L26 83 L26 72 L16 68 L22 60 L16 51 L25 46 L22 35 L33 33 L34 22 L45 24 Z" fill="none" stroke="#fecdd3" stroke-width="2.5" opacity="0.45"/>
-            <circle cx="50" cy="53" r="28" fill="#ffffff" stroke="#fecdd3" stroke-width="2.5"/>
-            <text x="50" y="61" text-anchor="middle" font-family="'Inter', sans-serif" font-weight="900" font-size="23" fill="#dc2626" letter-spacing="-1">KS</text>
-          </svg>
-        </div>
-        <div>
-          <div class="co-name">${companyName}</div>
-          ${(company?.tradeName || subTitle) ? `<div class="co-sub">${company?.tradeName || subTitle}</div>` : ''}
-          <div class="co-tax">
-            ${[
-              companyAddress,
-              companyGstin ? `<strong>GSTIN:</strong> ${companyGstin}` : null,
-              companyPhone ? `<strong>Mob:</strong> ${companyPhone}` : null,
-            ].filter(Boolean).join(' &nbsp;|&nbsp; ')}
-          </div>
-        </div>
-      </div>
-      <div class="doc-title-box">
-        <div class="doc-title-txt">${title}</div>
-        <div><span class="period-chip">PERIOD: ${periodText}</span></div>
-        <div class="doc-meta-sub">Generated: ${generatedStr}</div>
-      </div>
-    </div>
-
-    <!-- Dual Party & 4-KPI Grid Block -->
-    <div class="meta-grid">
-      <div class="party-cell">
-        <div class="sec-tag">
-          <span>CUSTOMER / PARTY DETAILS</span>
-          <span style="color: #64748b; font-weight: 600;">Code: ${partyCode}</span>
-        </div>
-        <div class="party-name">${partyName}</div>
-        <div class="party-text">
-          <strong>GSTIN:</strong> ${partyGstin} &nbsp;|&nbsp; <strong>State:</strong> Maharashtra<br>
-          <strong>Address:</strong> ${partyAddress}<br>
-          <strong>Contact:</strong> ${partyContact}
-        </div>
-      </div>
-
-      <!-- 4-KPI Metric Grid (All 4 neutral #fafbfc background per user request) -->
-      <div class="kpi-strip">
-        <div class="kpi-row">
-          <div class="kpi-item">
-            <span class="kpi-lbl">Opening Balance</span>
-            <span class="kpi-val num" style="color: #0f172a;">
-              ₹${formatIndianCurrency(openingBalance)} <span class="${openingBalanceType === 'Dr' ? 'dr-badge' : 'cr-badge'}">${openingBalanceType || 'Dr'}</span>
-            </span>
-          </div>
-          <div class="kpi-item">
-            <span class="kpi-lbl">Total Invoiced (Dr)</span>
-            <span class="kpi-val num debit-val">₹${formatIndianCurrency(summary?.totalDebit || 0)}</span>
-          </div>
-        </div>
-        <div class="kpi-row">
-          <div class="kpi-item">
-            <span class="kpi-lbl">Total Received (Cr)</span>
-            <span class="kpi-val num credit-val">₹${formatIndianCurrency(summary?.totalCredit || 0)}</span>
-          </div>
-          <div class="kpi-item">
-            <span class="kpi-lbl">Closing Balance Due</span>
-            <span class="kpi-val num" style="color: #0f172a;">
-              ₹${formatIndianCurrency(summary?.netClosingBalance ?? 0)} <span class="${summary?.closingBalanceType === 'Dr' ? 'dr-badge' : 'cr-badge'}">${summary?.closingBalanceType || 'Dr'}</span>
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Precision Table -->
-    <div class="table-box">
-      <table class="comm-table">
-        <thead>
-          <tr>
-            <th class="col-idx">#</th>
-            <th class="col-date">Date</th>
-            <th class="col-type">Type</th>
-            <th class="col-no">Voucher No</th>
-            <th class="col-desc">Particulars</th>
-            <th class="col-debit num">Debit (₹)</th>
-            <th class="col-credit num">Credit (₹)</th>
-            <th class="col-bal num">Balance (₹)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map((row, idx) => `
-            <tr class="${row.isOpening ? 'opening-row' : ''}">
-              <td class="col-idx num">${row.index || idx + 1}</td>
-              <td class="col-date num">${row.date || '—'}</td>
-              <td class="col-type">${row.voucherType || '—'}</td>
-              <td class="col-no num">${row.voucherNo || '—'}</td>
-              <td class="col-desc">${row.particulars || '—'}</td>
-              <td class="col-debit num debit-val">${row.debit ? formatIndianCurrency(row.debit) : '—'}</td>
-              <td class="col-credit num credit-val">${row.credit ? formatIndianCurrency(row.credit) : '—'}</td>
-              <td class="col-bal num">${row.balance ? String(row.balance).trim() : '—'}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td colspan="5" style="text-align: right; padding-right: 12px; font-weight: 800; letter-spacing: 0.5px;">GRAND TOTAL:</td>
-            <td class="col-debit num debit-val">₹${formatIndianCurrency(summary?.totalDebit || 0)}</td>
-            <td class="col-credit num credit-val">₹${formatIndianCurrency(summary?.totalCredit || 0)}</td>
-            <td class="col-bal num">₹${formatIndianCurrency(summary?.netClosingBalance ?? 0)} ${summary?.closingBalanceType || 'Dr'}</td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-
-    <!-- Settlement Block & Signatory (Zero Bank Details) -->
-    <div class="bottom-box">
-      <div class="words-area">
-        <div>
-          <div class="terms-tag">Settlement & Audit Reconciliation Notice</div>
-          <div class="terms-txt">
-            Please examine this statement immediately. Any discrepancy must be reported within 7 days of receipt with supporting reconciliation, failing which the balance shown herein shall be treated as final, correct, and accepted by both parties.
-          </div>
-        </div>
-        <div class="words-txt">
-          Amount in Words: <strong>${wordsStr}</strong>
-        </div>
-      </div>
-      <div class="sign-area">
-        <div class="sign-comp">For <strong>${companyName}</strong></div>
-        <div class="sign-space"></div>
-        <div class="sign-line">Authorized Signatory</div>
-      </div>
-    </div>
-
-    <!-- Document Footer -->
-    <div class="doc-footer">
-      <span>* This is a computer-generated account statement and requires no physical signature.</span>
-      <span>K.S. Engineering Works ERP Document Engine</span>
-    </div>
-  </div>
-</body>
-</html>
-      `;
+      const html = buildPrintStatementHtml(config);
 
       doc.open();
       doc.write(html);
       doc.close();
 
-      // 3. Trigger Print after content loads
+      const waitForImages = async () => {
+        const imgs = Array.from(doc.images || []);
+        if (imgs.length === 0) return;
+        await Promise.race([
+          Promise.all(
+            imgs.map((img) =>
+              img.complete
+                ? Promise.resolve()
+                : new Promise((res) => {
+                    img.addEventListener('load', res, { once: true });
+                    img.addEventListener('error', res, { once: true });
+                  })
+            )
+          ),
+          new Promise((res) => setTimeout(res, 2500)),
+        ]);
+      };
+
       iframe.contentWindow.focus();
-      setTimeout(() => {
+      setTimeout(async () => {
+        await waitForImages();
         iframe.contentWindow.print();
         resolve({ success: true });
 
-        // Clean up iframe after print dialog is closed
         setTimeout(() => {
           iframe.remove();
         }, 2000);
-      }, 300);
-
+      }, 250);
     } catch (err) {
-      console.error("[PrintDriver] Print generation error:", err);
+      console.error('[PrintDriver] Print generation error:', err);
       reject(err);
     }
   });
