@@ -26,17 +26,25 @@ const Sidebar = memo((props) => {
   const sidebarMenuStyle = useSelector(SettingSelector.sidebar_menu_style);
 
   const minisidebar = () => {
-    document.getElementsByTagName("ASIDE")[0].classList.toggle("sidebar-mini");
+    const aside = document.getElementsByTagName("ASIDE")[0];
+    if (aside) {
+      aside.classList.toggle("sidebar-mini");
+    }
   };
-  useEffect(() => {
-    Scrollbar.init(document.querySelector("#my-scrollbar"));
 
-    window.addEventListener("resize", () => {
+  useEffect(() => {
+    const scrollbarEl = document.querySelector("#my-scrollbar");
+    let scrollbarInstance = null;
+    if (scrollbarEl) {
+      scrollbarInstance = Scrollbar.init(scrollbarEl);
+    }
+
+    const handleResize = () => {
       const tabs = document.querySelectorAll(".nav");
       const sidebarResponsive = document.querySelector(
         '[data-sidebar="responsive"]'
       );
-      if (window.innerWidth < 1025) {
+      if (window.innerWidth < 1200) {
         Array.from(tabs, (elem) => {
           if (
             !elem.classList.contains("flex-column") &&
@@ -47,10 +55,8 @@ const Sidebar = memo((props) => {
           }
           return elem.classList.add("flex-column", "on-resize");
         });
-        if (sidebarResponsive !== null) {
-          if (!sidebarResponsive.classList.contains("sidebar-mini")) {
-            sidebarResponsive.classList.add("sidebar-mini", "on-resize");
-          }
+        if (sidebarResponsive !== null && !sidebarResponsive.classList.contains("sidebar-mini")) {
+          sidebarResponsive.classList.add("sidebar-mini", "on-resize");
         }
       } else {
         Array.from(tabs, (elem) => {
@@ -59,17 +65,25 @@ const Sidebar = memo((props) => {
           }
           return elem.classList.remove("flex-column", "on-resize");
         });
-        if (sidebarResponsive !== null) {
-          if (
-            sidebarResponsive.classList.contains("sidebar-mini") &&
-            sidebarResponsive.classList.contains("on-resize")
-          ) {
-            sidebarResponsive.classList.remove("sidebar-mini", "on-resize");
-          }
+        if (
+          sidebarResponsive !== null &&
+          sidebarResponsive.classList.contains("sidebar-mini") &&
+          sidebarResponsive.classList.contains("on-resize")
+        ) {
+          sidebarResponsive.classList.remove("sidebar-mini", "on-resize");
         }
       }
-    });
-  });
+    };
+
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      if (scrollbarInstance && typeof scrollbarInstance.destroy === "function") {
+        scrollbarInstance.destroy();
+      }
+    };
+  }, []);
 
 
 

@@ -500,9 +500,12 @@ aside.sidebar-base {
     min-width: 260px !important;
     border-right: 1px solid #e9ecef !important;
     box-shadow: 1px 0 3px rgba(0, 0, 0, 0.02) !important;
-    transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1),
-                max-width 0.35s cubic-bezier(0.4, 0, 0.2, 1),
-                min-width 0.35s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    transform: translateX(0);
+    transition: transform 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+                width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                min-width 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    will-change: transform, width;
     overflow: visible !important; /* Allow toggle button to float cleanly on border */
 
     .sidebar-header {
@@ -511,7 +514,7 @@ aside.sidebar-base {
         margin-bottom: 0.35rem !important;
         position: relative !important;
         overflow: visible !important;
-        transition: padding 0.35s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        transition: padding 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
 
         .navbar-brand {
             padding: 0 !important;
@@ -527,8 +530,9 @@ aside.sidebar-base {
                 max-width: 180px;
                 white-space: nowrap;
                 overflow: hidden;
-                transition: opacity 0.24s cubic-bezier(0.4, 0, 0.2, 1),
-                            max-width 0.35s cubic-bezier(0.4, 0, 0.2, 1) !important;
+                transform: none !important;
+                transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+                            max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
             }
         }
     }
@@ -551,7 +555,7 @@ aside.sidebar-base {
         cursor: pointer !important;
         padding: 0 !important;
         border: 2px solid #ffffff !important;
-        transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), background 0.15s ease !important;
+        transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), background 0.15s ease !important;
 
         &:hover {
             background: #2563eb !important;
@@ -564,12 +568,14 @@ aside.sidebar-base {
             justify-content: center !important;
             width: 100% !important;
             height: 100% !important;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
 
             svg,
             .icon-20 {
                 width: 14px !important;
                 height: 14px !important;
                 stroke-width: 2 !important;
+                transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
             }
         }
     }
@@ -577,6 +583,7 @@ aside.sidebar-base {
     .sidebar-body {
         padding: 0 0.45rem !important;
         overflow-x: hidden !important;
+        transition: padding 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
     }
 }
 
@@ -619,7 +626,10 @@ aside.sidebar-base {
             display: flex !important;
             align-items: center !important;
             justify-content: space-between !important;
-            transition: all 0.14s ease-in-out !important;
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                        padding 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                        background-color 0.14s ease-in-out,
+                        color 0.14s ease-in-out !important;
 
             /* Icon box */
             .icon {
@@ -631,7 +641,7 @@ aside.sidebar-base {
                 margin-right: 0.65rem !important; /* Managed 10px spacing */
                 color: #64748b !important;
                 flex-shrink: 0 !important;
-                transition: color 0.14s ease !important;
+                transition: margin 0.3s cubic-bezier(0.4, 0, 0.2, 1), color 0.14s ease !important;
             }
 
             /* Label */
@@ -644,8 +654,9 @@ aside.sidebar-base {
                 font-size: 0.83rem !important;
                 opacity: 1;
                 max-width: 160px;
-                transition: opacity 0.24s cubic-bezier(0.4, 0, 0.2, 1),
-                            max-width 0.35s cubic-bezier(0.4, 0, 0.2, 1) !important;
+                transform: none !important;
+                transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+                            max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
             }
 
             /* Right Chevron */
@@ -656,10 +667,14 @@ aside.sidebar-base {
                 align-items: center !important;
                 justify-content: center !important;
                 margin-left: 0.35rem !important;
+                max-width: 24px;
+                overflow: hidden;
                 opacity: 1;
                 transform: scale(1);
                 transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-                            opacity 0.15s ease,
+                            opacity 0.18s ease,
+                            max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+                            margin 0.25s cubic-bezier(0.4, 0, 0.2, 1),
                             color 0.14s ease !important;
             }
 
@@ -819,7 +834,7 @@ aside.sidebar-base {
 @media (min-width: 1200px) {
     .main-content {
         margin-left: 260px !important;
-        transition: margin-left 0.35s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
     }
 
     .main-content .nav .navbar-brand {
@@ -829,22 +844,51 @@ aside.sidebar-base {
     .sidebar.sidebar-mini + .main-content,
     .sidebar.sidebar-mini ~ .main-content {
         margin-left: 64px !important;
-        transition: margin-left 0.35s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+}
+
+/* Mobile & Tablet Off-Canvas Drawer Slide (< 1200px) */
+@media (max-width: 1199.98px) {
+    .sidebar,
+    aside.sidebar-base {
+        width: 260px !important;
+        max-width: 260px !important;
+        min-width: 260px !important;
+        transform: translateX(0) !important;
+        overflow: visible !important;
+        z-index: 1045 !important;
+    }
+
+    .sidebar.sidebar-mini,
+    aside.sidebar-mini {
+        width: 260px !important;
+        max-width: 260px !important;
+        min-width: 260px !important;
+        transform: translateX(calc(-100% - 20px)) !important;
+        box-shadow: none !important;
+    }
+
+    .sidebar + .main-content,
+    .sidebar.sidebar-mini + .main-content,
+    .sidebar.sidebar-mini ~ .main-content {
+        margin-left: 0 !important;
     }
 }
 
 /* =========================================================================
-   7. MINI SIDEBAR / COLLAPSED STATE (sidebar-mini)
+   7. DESKTOP MINI SIDEBAR / COLLAPSED STATE (sidebar-mini >= 1200px)
    ========================================================================= */
+@media (min-width: 1200px) {
 .sidebar.sidebar-mini,
 aside.sidebar-mini {
     width: 64px !important;
     max-width: 64px !important;
     min-width: 64px !important;
     overflow: visible !important;
-    transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1),
-                max-width 0.35s cubic-bezier(0.4, 0, 0.2, 1),
-                min-width 0.35s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                min-width 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
 
     .sidebar-header {
         padding: 0.85rem 0.25rem !important;
@@ -852,6 +896,7 @@ aside.sidebar-mini {
 
         .navbar-brand {
             justify-content: center !important;
+            gap: 0 !important;
             padding: 0 !important;
             margin: 0 !important;
 
@@ -932,7 +977,7 @@ aside.sidebar-mini {
                 .right-icon {
                     opacity: 0 !important;
                     max-width: 0 !important;
-                    display: none !important;
+                    margin: 0 !important;
                     pointer-events: none !important;
                 }
 
@@ -1043,6 +1088,7 @@ aside.sidebar-mini {
             }
         }
     }
+}
 }
 
 /* =========================================================================
