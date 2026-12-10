@@ -1,6 +1,7 @@
 import React from 'react'
 import { Offcanvas,Navbar,Container,Nav} from 'react-bootstrap'
 import { Link,useLocation } from 'react-router-dom'
+import { APP_NAME } from '../../../../config/branding'
 
 const HorizontalNav = () => {
 //     const [show, setShow] = useState(false);
@@ -21,7 +22,7 @@ let location = useLocation();
                         <rect x="10.5366" y="16.3945" width="16" height="4" rx="2" transform="rotate(45 10.5366 16.3945)" fill="currentColor"/>
                         <rect x="10.5562" y="-0.556152" width="28" height="4" rx="2" transform="rotate(45 10.5562 -0.556152)" fill="currentColor"/>
                     </svg>
-                    <h4 className="logo-title">Hope UI</h4>
+                    <h4 className="logo-title">{APP_NAME}</h4>
                 </Navbar.Brand>
                 <button className="btn-close float-end"></button>
                 </Offcanvas.Header>
@@ -51,7 +52,7 @@ let location = useLocation();
                             <rect x="10.5366" y="16.3945" width="16" height="4" rx="2" transform="rotate(45 10.5366 16.3945)" fill="currentColor"/>
                             <rect x="10.5562" y="-0.556152" width="28" height="4" rx="2" transform="rotate(45 10.5562 -0.556152)" fill="currentColor"/>
                         </svg>
-                        <h4 className="logo-title">Hope UI</h4>
+                        <h4 className="logo-title">{APP_NAME}</h4>
                     </div>
                 </Offcanvas.Header>
                 <Offcanvas.Body>

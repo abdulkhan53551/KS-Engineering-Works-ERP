@@ -1,4 +1,5 @@
 import { SettingState, SettingDefaultState } from './interface'
+import { APP_NAME } from '../../config/branding'
 
 // Initial Setting State
 export const initialState: SettingState = {
@@ -6,7 +7,7 @@ export const initialState: SettingState = {
   "storeKey": "huisetting-react",
   "setting": {
     "app_name": {
-      "value": "Hope UI"
+      "value": APP_NAME
     },
     "theme_scheme_direction": {
       "value": "ltr"
@@ -80,7 +81,7 @@ export const defaultState: SettingDefaultState = {
       target: '[data-setting="app_name"]',
       choices: [],
       type: "text",
-      value: "Hope UI",
+      value: APP_NAME,
     },
     theme_scheme_direction: {
       target: "html",

@@ -17,6 +17,7 @@ import { joiResolver } from "@hookform/resolvers/joi";
 import { signinSchema } from '../../validation/auth.validation'
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { APP_NAME } from '../../config/branding';
 // import Toast from '../../utilities/toast'
 
 const SignIn = () => {
@@ -78,7 +79,7 @@ const SignIn = () => {
                                     <rect x="10.5366" y="16.3945" width="16" height="4" rx="2" transform="rotate(45 10.5366 16.3945)" fill="currentColor" />
                                     <rect x="10.5562" y="-0.556152" width="28" height="4" rx="2" transform="rotate(45 10.5562 -0.556152)" fill="currentColor" />
                                  </svg>
-                                 <h4 className="logo-title ms-3">Hope UI</h4>
+                                 <h4 className="logo-title ms-3">{APP_NAME}</h4>
                               </Link>
                               <h2 className="mb-2 text-center">Sign In</h2>
                               <p className="text-center">Login to stay connected.</p>

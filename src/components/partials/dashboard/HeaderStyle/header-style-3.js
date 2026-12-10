@@ -25,6 +25,7 @@ import avatars6 from '../../../../assets/images/avatars/avtar_5.png'
 
 // logo
 import Logo from '../../components/logo'
+import { APP_NAME } from '../../../../config/branding'
 // mobile-offcanvas
 import MobildeOffcanvas from '../../components/mobile-offcanvas'
 
@@ -36,7 +37,7 @@ const HeaderStyle3 = () => {
                        <MobildeOffcanvas/>
                         <Link to="/dashboard" className="logo-center navbar-brand ">
                             <Logo color={true} />
-                            <h4 className="logo-title">Hope UI</h4>
+                            <h4 className="logo-title">{APP_NAME}</h4>
                         </Link>
     {/*<div className="">*/}
                             <div className="input-group search-input">
@@ -237,10 +238,10 @@ const HeaderStyle3 = () => {
                                         </div>
                                     </Dropdown.Toggle>
                                     <Dropdown.Menu  className="dropdown-menu-end" aria-labelledby="navbarDropdown">
-                                        <Dropdown.Item href="https://templates.iqonic.design/hope-ui/react/build/dashboard/app/user-profile">Profile</Dropdown.Item>
-                                        <Dropdown.Item href="https://templates.iqonic.design/hope-ui/react/build/dashboard/app/user-privacy-setting">Privacy Setting</Dropdown.Item>
+                                        <Dropdown.Item as={Link} to="/dashboard/app/user-profile">Profile</Dropdown.Item>
+                                        <Dropdown.Item as={Link} to="/dashboard/app/user-privacy-setting">Privacy Setting</Dropdown.Item>
                                         <Dropdown.Divider />
-                                        <Dropdown.Item href="https://templates.iqonic.design/hope-ui/react/build/auth/sign-in">Logout</Dropdown.Item>
+                                        <Dropdown.Item as={Link} to="/auth/sign-in">Logout</Dropdown.Item>
                                     </Dropdown.Menu>
                                 </Dropdown>
                             </Nav>

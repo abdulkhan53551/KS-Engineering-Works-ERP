@@ -3,6 +3,7 @@ import {Row,Col,Image} from 'react-bootstrap'
 import {Link} from 'react-router-dom'
 import mail from '../../../assets/images/auth/03.png'
 import Card from '../../../components/Card'
+import { APP_NAME } from '../../../config/branding'
 
 const ConfirmMail = () => {
     return (
@@ -19,7 +20,7 @@ const ConfirmMail = () => {
                                  <rect x="10.5366" y="16.3945" width="16" height="4" rx="2" transform="rotate(45 10.5366 16.3945)" fill="currentColor"/>
                                  <rect x="10.5562" y="-0.556152" width="28" height="4" rx="2" transform="rotate(45 10.5562 -0.556152)" fill="currentColor"/>
                               </svg>
-                              <h4 className="logo-title ms-3">Hope UI</h4>
+                              <h4 className="logo-title ms-3">{APP_NAME}</h4>
                            </Link>
                            <h2 className="mt-3 mb-0">Success !</h2>
                            <p className="cnf-mail mb-1">A email has been send to youremail@domain.com. Please check for an
