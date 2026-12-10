@@ -253,6 +253,7 @@ const UserList = () => {
     const canManageUser = useCallback((targetUser) => {
         if (!targetUser) return false;
         if (targetUser.id === currentUserId) return false;
+        if (targetUser.isSystemOwner) return false;
         if (isCallerSuperAdmin) return true;
 
         const targetIsSuperAdmin = Boolean(
@@ -654,11 +655,13 @@ const UserList = () => {
                     <Tooltip>
                         {isSelf
                             ? 'You cannot deactivate your own account'
-                            : !canManage
-                                ? 'Requires higher administrator rank to toggle status'
-                                : u.isActive
-                                    ? 'Click to deactivate account'
-                                    : 'Click to activate account'}
+                            : (u.isSystemOwner)
+                                ? 'Primary System Owner account is protected'
+                                : !canManage
+                                    ? 'Requires higher administrator rank to toggle status'
+                                    : u.isActive
+                                        ? 'Click to deactivate account'
+                                        : 'Click to activate account'}
                     </Tooltip>
                 }
             >
@@ -1167,8 +1170,10 @@ const UserList = () => {
                                                             <Tooltip>
                                                                 {isSelf
                                                                     ? 'Security Policy: Cannot perform bulk actions on your own account'
-                                                                    : !canManage
-                                                                        ? 'Requires higher administrator rank to select this user'
+                                                                    : (u.isSystemOwner)
+                                                                        ? 'Primary System Owner account is protected'
+                                                                        : !canManage
+                                                                            ? 'Requires higher administrator rank to select this user'
                                                                         : isChecked
                                                                             ? 'Click to deselect user'
                                                                             : 'Click to select user'}
@@ -1201,6 +1206,9 @@ const UserList = () => {
                                                         <div style={{ minWidth: 0 }}>
                                                             <div className="ul-user-name text-truncate" style={{ maxWidth: '170px' }}>
                                                                 {getFullName(u)}
+                                                                {(u.isSystemOwner) && (
+                                                                    <span className="badge rounded-pill ms-1.5" style={{ fontSize: '0.58rem', background: '#fef3c7', color: '#92400e', fontWeight: 600, verticalAlign: 'middle' }}>Owner</span>
+                                                                )}
                                                                 {isSelf && (
                                                                     <span className="badge rounded-pill ms-1.5" style={{ fontSize: '0.58rem', background: '#eef2ff', color: '#3a57e8', fontWeight: 600, verticalAlign: 'middle' }}>You</span>
                                                                 )}
@@ -1399,7 +1407,7 @@ const UserList = () => {
                                                             {u.approvalStatus === 'APPROVED' && !isSelf && (
                                                                 <OverlayTrigger
                                                                     placement="top"
-                                                                    overlay={<Tooltip>{!canManage ? 'Requires higher administrator rank' : 'Reject / Revoke Account Access'}</Tooltip>}
+                                                                    overlay={<Tooltip>{(u.isSystemOwner) ? 'Primary System Owner account is protected' : !canManage ? 'Requires higher administrator rank' : 'Reject / Revoke Account Access'}</Tooltip>}
                                                                 >
                                                                     <span>
                                                                         <Button
@@ -1423,9 +1431,11 @@ const UserList = () => {
                                                                     <Tooltip>
                                                                         {isSelf
                                                                             ? 'Security Policy: Cannot modify own role assignments'
-                                                                            : !canManage
-                                                                                ? 'Requires higher administrator rank to manage this user'
-                                                                                : 'Manage User Access & Roles'}
+                                                                            : (u.isSystemOwner)
+                                                                                ? 'Primary System Owner account is protected'
+                                                                                : !canManage
+                                                                                    ? 'Requires higher administrator rank to manage this user'
+                                                                                    : 'Manage User Access & Roles'}
                                                                     </Tooltip>
                                                                 }
                                                             >
@@ -1451,9 +1461,11 @@ const UserList = () => {
                                                                     <Tooltip>
                                                                         {isSelf
                                                                             ? 'Use Profile to change your own password'
-                                                                            : !canManage
-                                                                                ? 'Requires higher administrator rank to reset password'
-                                                                                : 'Generate Password Reset Link'}
+                                                                            : (u.isSystemOwner)
+                                                                                ? 'Primary System Owner account is protected'
+                                                                                : !canManage
+                                                                                    ? 'Requires higher administrator rank to reset password'
+                                                                                    : 'Generate Password Reset Link'}
                                                                     </Tooltip>
                                                                 }
                                                             >
@@ -1478,9 +1490,11 @@ const UserList = () => {
                                                                     <Tooltip>
                                                                         {isSelf
                                                                             ? 'Cannot trash own account'
-                                                                            : !canManage
-                                                                                ? 'Requires higher administrator rank to delete this user'
-                                                                                : 'Move to Recycle Bin'}
+                                                                            : (u.isSystemOwner)
+                                                                                ? 'Primary System Owner account is protected'
+                                                                                : !canManage
+                                                                                    ? 'Requires higher administrator rank to delete this user'
+                                                                                    : 'Move to Recycle Bin'}
                                                                     </Tooltip>
                                                                 }
                                                             >
@@ -1507,9 +1521,11 @@ const UserList = () => {
                                                                     <Tooltip>
                                                                         {isSelf
                                                                             ? 'Cannot restore own account'
-                                                                            : !canManage
-                                                                                ? 'Requires higher administrator rank to restore this user'
-                                                                                : 'Restore to Active Directory'}
+                                                                            : (u.isSystemOwner)
+                                                                                ? 'Primary System Owner account is protected'
+                                                                                : !canManage
+                                                                                    ? 'Requires higher administrator rank to restore this user'
+                                                                                    : 'Restore to Active Directory'}
                                                                     </Tooltip>
                                                                 }
                                                             >
@@ -1534,7 +1550,11 @@ const UserList = () => {
                                                                     <Tooltip>
                                                                         {!isCallerSuperAdmin
                                                                             ? 'Permanent deletion requires Super Administrator rank'
-                                                                            : 'Permanently Purge Record'}
+                                                                            : (u.isSystemOwner)
+                                                                                ? 'Primary System Owner account is protected'
+                                                                                : isSelf
+                                                                                    ? 'Cannot permanently delete own account'
+                                                                                    : 'Permanently Purge Record'}
                                                                     </Tooltip>
                                                                 }
                                                             >
@@ -1545,7 +1565,7 @@ const UserList = () => {
                                                                         style={{ width: '32px', height: '32px', padding: 0 }}
                                                                         className="d-inline-flex align-items-center justify-content-center shadow-none"
                                                                         onClick={() => handlePermanentDelete(u)}
-                                                                        disabled={!isCallerSuperAdmin || isDeletingUser}
+                                                                        disabled={!isCallerSuperAdmin || isSelf || !canManage || isDeletingUser}
                                                                     >
                                                                         <FaExclamationTriangle size={12} />
                                                                     </Button>
