@@ -724,17 +724,21 @@ aside.sidebar-base {
     /* 5. Submenu Tree: Tight Horizontal Alignment */
     .sub-nav {
         list-style: none !important;
-        margin: 0.15rem 0 0.35rem 1.35rem !important; /* Connected line right under parent icon */
-        padding: 0 0 0 0.55rem !important;
+        margin: 0.45rem 0 0.45rem 1.35rem !important; /* Connected line right under parent icon */
+        padding: 0.15rem 0 0.1rem 0.55rem !important;
         border-left: 1.5px solid #e2e8f0 !important;
 
         .subnav-item-wrapper {
             display: flex !important;
             align-items: center !important;
             justify-content: space-between !important;
-            margin-bottom: 2px !important;
+            margin-bottom: 3px !important;
             border-radius: 5px !important;
             position: relative !important;
+
+            &:last-child {
+                margin-bottom: 0 !important;
+            }
 
             .subnav-link {
                 flex: 1 !important;
