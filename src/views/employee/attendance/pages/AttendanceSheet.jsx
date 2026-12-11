@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Row, Col, Card, Table, Button, Form, Badge, Spinner, Dropdown, Nav } from 'react-bootstrap';
 import { useSelector } from 'react-redux';
 import {
@@ -79,18 +79,6 @@ const AttendanceSheet = () => {
         data: null
     });
 
-    // Timer ref to distinguish single-click vs double-click
-    const clickTimerRef = useRef(null);
-
-    // Clean up timer on unmount
-    useEffect(() => {
-        return () => {
-            if (clickTimerRef.current) {
-                clearTimeout(clickTimerRef.current);
-            }
-        };
-    }, []);
-
     // Fetch active employees
     const { data: empResult, isLoading: loadingEmployees } = useEmployees({
         firmId,
@@ -163,7 +151,7 @@ const AttendanceSheet = () => {
         setHasUnsavedChanges(false);
     }, [attendanceLogs]);
 
-    // Executes status cycle after 250ms debounce confirms it was a single click
+    // Single-click handler: immediately toggles attendance status
     const executeStatusToggle = (empId, day) => {
         const key = `${empId}_${day}`;
         const current = matrix[key] || {};
@@ -214,30 +202,8 @@ const AttendanceSheet = () => {
         setHasUnsavedChanges(true);
     };
 
-    // Single-click handler: debounces with 250ms so a double-click cancels it
     const handleCellClick = (empId, day) => {
-        if (clickTimerRef.current) {
-            clearTimeout(clickTimerRef.current);
-            clickTimerRef.current = null;
-        }
-
-        clickTimerRef.current = setTimeout(() => {
-            executeStatusToggle(empId, day);
-            clickTimerRef.current = null;
-        }, 250);
-    };
-
-    // Double-click handler: immediately cancels the pending single click, ensuring status never changes!
-    const handleCellDoubleClick = (e, emp, dateStr, day) => {
-        e.preventDefault();
-        e.stopPropagation();
-
-        if (clickTimerRef.current) {
-            clearTimeout(clickTimerRef.current);
-            clickTimerRef.current = null;
-        }
-
-        handleOpenHoursModal(emp, dateStr, day);
+        executeStatusToggle(empId, day);
     };
 
     // Open detailed Hours modal for specific cell
@@ -462,7 +428,7 @@ const AttendanceSheet = () => {
 
                         <div className="d-flex align-items-center gap-2">
                             <span className="text-muted small d-none d-md-inline">
-                                💡 Double-click any cell or hover to edit exact hours & OT
+                                💡 Hover any cell and click ✎ to edit exact hours & OT
                             </span>
                             {(isSuperAdmin || can('attendance', 'read') || can('attendance', 'print')) && (
                                 <Button
@@ -645,8 +611,7 @@ const AttendanceSheet = () => {
                                                                 key={d.day}
                                                                 className={`${d.isSunday ? 'col-weekend' : ''} att-td-cell`}
                                                                 onClick={() => handleCellClick(emp.id, d.day)}
-                                                                onDoubleClick={(e) => handleCellDoubleClick(e, emp, d.dateStr, d.day)}
-                                                                title={`${badgeInfo?.label || 'Not marked'} ${th > 0 ? `(${th} hrs)` : ''} ${ot > 0 ? `• +${ot}h Overtime` : ''}\nClick: toggle status • Double-click: edit hours • Click ✎: edit`}
+                                                                title={`${badgeInfo?.label || 'Not marked'} ${th > 0 ? `(${th} hrs)` : ''} ${ot > 0 ? `• +${ot}h Overtime` : ''}\nClick: toggle status • Click ✎: edit hours`}
                                                             >
                                                                 <div className="att-cell-container position-relative">
                                                                     {/* Quick edit icon button visible on hover */}
@@ -656,10 +621,6 @@ const AttendanceSheet = () => {
                                                                         onClick={(e) => {
                                                                             e.preventDefault();
                                                                             e.stopPropagation();
-                                                                            if (clickTimerRef.current) {
-                                                                                clearTimeout(clickTimerRef.current);
-                                                                                clickTimerRef.current = null;
-                                                                            }
                                                                             handleOpenHoursModal(emp, d.dateStr, d.day);
                                                                         }}
                                                                         title="Edit daily hours and overtime"
@@ -684,10 +645,6 @@ const AttendanceSheet = () => {
                                                                             onClick={(e) => {
                                                                                 e.preventDefault();
                                                                                 e.stopPropagation();
-                                                                                if (clickTimerRef.current) {
-                                                                                    clearTimeout(clickTimerRef.current);
-                                                                                    clickTimerRef.current = null;
-                                                                                }
                                                                                 handleOpenHoursModal(emp, d.dateStr, d.day);
                                                                             }}
                                                                             title="Click to view/edit overtime"
@@ -700,10 +657,6 @@ const AttendanceSheet = () => {
                                                                             onClick={(e) => {
                                                                                 e.preventDefault();
                                                                                 e.stopPropagation();
-                                                                                if (clickTimerRef.current) {
-                                                                                    clearTimeout(clickTimerRef.current);
-                                                                                    clickTimerRef.current = null;
-                                                                                }
                                                                                 handleOpenHoursModal(emp, d.dateStr, d.day);
                                                                             }}
                                                                         >
@@ -732,7 +685,7 @@ const AttendanceSheet = () => {
                 </div>
             )}
 
-            {/* Quick Hours & Overtime Edit Modal (triggered on double click from Monthly Grid) */}
+            {/* Quick Hours & Overtime Edit Modal */}
             <AttendanceHoursModal
                 show={modalState.show}
                 onHide={() => setModalState({ show: false, employee: null, date: null, data: null })}
