@@ -1,6 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { APP_NAME } from '../../../../config/branding'
+import Logo from '../../components/logo'
 
 const SidebarSmall = () => {
     return (
@@ -8,12 +9,7 @@ const SidebarSmall = () => {
             <aside className="sidebar sidebar-default sidebar-small">
                 <div className="sidebar-header d-flex align-items-center justify-content-start">
                     <Link to="/dashboard" className="navbar-brand">
-                        <svg width="30" className="text-primary" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <rect x="-0.757324" y="19.2427" width="28" height="4" rx="2" transform="rotate(-45 -0.757324 19.2427)" fill="currentColor" />
-                            <rect x="7.72803" y="27.728" width="28" height="4" rx="2" transform="rotate(-45 7.72803 27.728)" fill="currentColor" />
-                            <rect x="10.5366" y="16.3945" width="16" height="4" rx="2" transform="rotate(45 10.5366 16.3945)" fill="currentColor" />
-                            <rect x="10.5562" y="-0.556152" width="28" height="4" rx="2" transform="rotate(45 10.5562 -0.556152)" fill="currentColor" />
-                        </svg>
+                        <Logo />
                         <h4 className="logo-title">{APP_NAME}</h4>
                     </Link>
                 </div>

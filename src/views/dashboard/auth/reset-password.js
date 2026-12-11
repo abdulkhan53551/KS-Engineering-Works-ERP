@@ -1,16 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Row, Col, Image, Form, Button, Spinner, Alert, ProgressBar } from 'react-bootstrap';
+import { Form, Button, Spinner, Alert, ProgressBar } from 'react-bootstrap';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
-import Card from '../../../components/Card';
+import { AuthLayoutShell } from '../../auth/components/AuthBrandElements';
 import { useForm } from 'react-hook-form';
 import { joiResolver } from '@hookform/resolvers/joi';
 import { resetPasswordSchema } from '../../../validation/auth.validation';
 import { useValidateResetToken, useResetPassword } from '../../auth/hooks/api.hooks';
 import { FaEye, FaEyeSlash, FaCheckCircle, FaExclamationCircle, FaLock, FaShieldAlt } from 'react-icons/fa';
 import { encryptAuthCredentials } from '../../../utilities/crypto/rsaCrypto';
-
-// img
-import auth2 from '../../../assets/images/auth/02.png';
 
 const ResetPassword = () => {
    const [searchParams] = useSearchParams();
@@ -96,26 +93,7 @@ const ResetPassword = () => {
    }, [isResetDone, navigate]);
 
    return (
-      <section className="login-content">
-         <Row className="m-0 align-items-center bg-white vh-100">
-            <Col md="6" className="d-md-block d-none bg-primary p-0 mt-n1 vh-100 overflow-hidden">
-               <Image src={auth2} className="img-fluid gradient-main animated-scaleX" alt="images" />
-            </Col>
-            <Col md="6" className="p-0">
-               <Row className="justify-content-center">
-                  <Col md="10">
-                     <Card className="card-transparent auth-card shadow-none d-flex justify-content-center mb-0">
-                        <Card.Body>
-                           <Link to="/sign-in" className="navbar-brand d-flex align-items-center mb-3">
-                              <svg width="30" className="text-primary" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                 <rect x="-0.757324" y="19.2427" width="28" height="4" rx="2" transform="rotate(-45 -0.757324 19.2427)" fill="currentColor" />
-                                 <rect x="7.72803" y="27.728" width="28" height="4" rx="2" transform="rotate(-45 7.72803 27.728)" fill="currentColor" />
-                                 <rect x="10.5366" y="16.3945" width="16" height="4" rx="2" transform="rotate(45 10.5366 16.3945)" fill="currentColor" />
-                                 <rect x="10.5562" y="-0.556152" width="28" height="4" rx="2" transform="rotate(45 10.5562 -0.556152)" fill="currentColor" />
-                              </svg>
-                              <h4 className="logo-title ms-3">KS Engineering Works</h4>
-                           </Link>
-
+      <AuthLayoutShell maxWidth="440px" brandHref="/sign-in" visualPosition="left">
                            {!token ? (
                               <div className="text-center py-4">
                                  <Alert variant="danger" className="mb-4">
@@ -330,13 +308,7 @@ const ResetPassword = () => {
                                  </Form>
                               </>
                            )}
-                        </Card.Body>
-                     </Card>
-                  </Col>
-               </Row>
-            </Col>
-         </Row>
-      </section>
+      </AuthLayoutShell>
    );
 };
 

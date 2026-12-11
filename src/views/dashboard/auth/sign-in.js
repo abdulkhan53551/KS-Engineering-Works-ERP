@@ -1,84 +1,70 @@
 import React from 'react'
-import { Row, Col, Image, Form, Button, } from 'react-bootstrap'
+import { Form, Button } from 'react-bootstrap'
 import { Link, useNavigate } from 'react-router-dom'
-import Card from '../../../components/Card'
-import { APP_NAME } from '../../../config/branding'
-
-// img
-import auth1 from '../../../assets/images/auth/01.png'
+import { AuthLayoutShell } from '../../auth/components/AuthBrandElements'
 
 const SignIn = () => {
    let history = useNavigate()
    return (
-      <>
-         <section className="login-content">
-            <Row className="m-0 align-items-center bg-white vh-100">
-               <Col md="6">
-                  <Row className="justify-content-center">
-                     <Col md="10">
-                        <Card className="card-transparent shadow-none d-flex justify-content-center mb-0 auth-card">
-                           <Card.Body>
-                              <Link to="/dashboard" className="navbar-brand d-flex align-items-center mb-3">
-                                 <svg width="30" className="text-primary" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <rect x="-0.757324" y="19.2427" width="28" height="4" rx="2" transform="rotate(-45 -0.757324 19.2427)" fill="currentColor" />
-                                    <rect x="7.72803" y="27.728" width="28" height="4" rx="2" transform="rotate(-45 7.72803 27.728)" fill="currentColor" />
-                                    <rect x="10.5366" y="16.3945" width="16" height="4" rx="2" transform="rotate(45 10.5366 16.3945)" fill="currentColor" />
-                                    <rect x="10.5562" y="-0.556152" width="28" height="4" rx="2" transform="rotate(45 10.5562 -0.556152)" fill="currentColor" />
-                                 </svg>
-                                 <h4 className="logo-title ms-3">{APP_NAME}</h4>
-                              </Link>
-                              <h2 className="mb-2 text-center">Sign In</h2>
-                              <p className="text-center">Login to stay connected.</p>
-                              <Form>
-                                 <Row>
-                                    <Col lg="12">
-                                       <Form.Floating className="custom-form-floating custom-form-floating-sm form-group mb-3">
-                                          <Form.Control type="email" id="email" autoComplete="username email" placeholder="Email" />
-                                          <Form.Label htmlFor="email" >Email</Form.Label>
-                                       </Form.Floating>
-                                    </Col>
-                                    <Col lg="12">
-                                        <Form.Floating className="custom-form-floating custom-form-floating-sm form-group mb-3">
-                                          <Form.Control type="password" id="password" autoComplete="current-password"  placeholder="Password" />
-                                          <Form.Label htmlFor="password" >Password</Form.Label>
-                                       </Form.Floating>
-                                    </Col>
-                                    <Col lg="12" className="d-flex justify-content-between">
-                                       <Form.Check className="form-check mb-3">
-                                          <Form.Check.Input type="checkbox" id="customCheck1" />
-                                          <Form.Check.Label htmlFor="customCheck1">Remember Me</Form.Check.Label>
-                                       </Form.Check>
-                                       <Link to="/auth/recoverpw">Forgot Password?</Link>
-                                    </Col>
-                                 </Row>
-                                 <div className="d-flex justify-content-center">
-                                    <Button onClick={() => history.push('/dashboard')} type="button" variant="btn btn-primary">Sign In</Button>
-                                 </div>
-                                 <p className="mt-3 text-center">
-                                    Don’t have an account? <Link to="/auth/sign-up" className="text-underline">Click here to sign up.</Link>
-                                 </p>
-                              </Form>
-                           </Card.Body>
-                        </Card>
-                     </Col>
-                  </Row>
-                  <div className="sign-bg">
-                     <svg width="280" height="230" viewBox="0 0 431 398" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <g opacity="0.05">
-                           <rect x="-157.085" y="193.773" width="543" height="77.5714" rx="38.7857" transform="rotate(-45 -157.085 193.773)" fill="#3B8AFF" />
-                           <rect x="7.46875" y="358.327" width="543" height="77.5714" rx="38.7857" transform="rotate(-45 7.46875 358.327)" fill="#3B8AFF" />
-                           <rect x="61.9355" y="138.545" width="310.286" height="77.5714" rx="38.7857" transform="rotate(45 61.9355 138.545)" fill="#3B8AFF" />
-                           <rect x="62.3154" y="-190.173" width="543" height="77.5714" rx="38.7857" transform="rotate(45 62.3154 -190.173)" fill="#3B8AFF" />
-                        </g>
-                     </svg>
-                  </div>
-               </Col>
-               <Col md="6" className="d-md-block d-none bg-primary p-0 mt-n1 vh-100 overflow-hidden">
-                  <Image src={auth1} className="Image-fluid gradient-main animated-scaleX" alt="images" />
-               </Col>
-            </Row>
-         </section>
-      </>
+      <AuthLayoutShell
+         title="Sign in to your account"
+         subtitle="Enter your work credentials to continue."
+         brandHref="/dashboard"
+      >
+         <Form>
+            <Form.Group className="mb-3" controlId="email">
+               <Form.Label style={{ fontSize: '0.8125rem', fontWeight: 500, color: '#334155', marginBottom: '6px' }}>
+                  Email address
+               </Form.Label>
+               <Form.Control
+                  type="email"
+                  autoComplete="username email"
+                  placeholder="name@ksengineering.com"
+                  className="ks-auth-input"
+               />
+            </Form.Group>
+
+            <Form.Group className="mb-3" controlId="password">
+               <div className="d-flex justify-content-between align-items-center" style={{ marginBottom: '6px' }}>
+                  <Form.Label className="mb-0" style={{ fontSize: '0.8125rem', fontWeight: 500, color: '#334155' }}>
+                     Password
+                  </Form.Label>
+                  <Link to="/auth/recoverpw" className="text-decoration-none" style={{ fontSize: '0.8rem', fontWeight: 500 }}>
+                     Forgot password?
+                  </Link>
+               </div>
+               <Form.Control
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="ks-auth-input"
+               />
+            </Form.Group>
+
+            <Form.Check className="mb-4" id="customCheck1">
+               <Form.Check.Input type="checkbox" />
+               <Form.Check.Label style={{ fontSize: '0.835rem', color: '#475569' }}>
+                  Keep me signed in
+               </Form.Check.Label>
+            </Form.Check>
+
+            <Button
+               onClick={() => history('/dashboard')}
+               type="button"
+               variant="primary"
+               className="w-100 ks-auth-btn"
+            >
+               Sign In
+            </Button>
+
+            <p className="mt-4 mb-0 text-center" style={{ fontSize: '0.84rem', color: '#64748b' }}>
+               Need an account?{' '}
+               <Link to="/auth/sign-up" className="text-decoration-none fw-medium">
+                  Request access
+               </Link>
+            </p>
+         </Form>
+      </AuthLayoutShell>
    )
 }
 
