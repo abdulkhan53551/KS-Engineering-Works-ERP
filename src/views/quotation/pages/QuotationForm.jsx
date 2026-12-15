@@ -1070,7 +1070,6 @@ const QuotationForm = ({ mode = 'create' }) => {
                                     label="Customer Name"
                                     required
                                     disabled={isLocked}
-                                    {...register('customerName')}
                                 />
                             </Col>
 

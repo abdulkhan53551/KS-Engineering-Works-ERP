@@ -6,16 +6,14 @@ import { downloadPaymentPdf } from '../api';
 import PaymentStatusBadge from '../components/PaymentStatusBadge';
 import CancelPaymentModal from '../components/modals/CancelPaymentModal';
 import ApplyAdvanceModal from '../components/modals/ApplyAdvanceModal';
+import EditPaymentMetadataModal from '../components/modals/EditPaymentMetadataModal';
 import {
     FaArrowLeft,
     FaFileDownload,
     FaTimesCircle,
-    FaReceipt,
-    FaMoneyBillWave,
+    FaPen,
     FaFileInvoice,
     FaInfoCircle,
-    FaCheckCircle,
-    FaUniversity,
     FaBolt
 } from 'react-icons/fa';
 import moment from 'moment';
@@ -31,6 +29,8 @@ const PaymentReceiptDetail = () => {
 
     const [cancelModalOpen, setCancelModalOpen] = useState(false);
     const [showApplyAdvanceModal, setShowApplyAdvanceModal] = useState(false);
+    const [showEditModal, setShowEditModal] = useState(false);
+    const [isDownloading, setIsDownloading] = useState(false);
 
     const { data: payment, isLoading, isError, error } = usePaymentById(id);
 
@@ -67,11 +67,15 @@ const PaymentReceiptDetail = () => {
     const allocations = payment.allocations || [];
 
     const handleDownload = async () => {
+        if (isDownloading) return;
         try {
+            setIsDownloading(true);
             await downloadPaymentPdf(payment.id, paymentNo);
             toast.success(`Receipt ${paymentNo} downloaded.`);
         } catch (err) {
             toast.error(err?.message || 'Failed to download receipt PDF.');
+        } finally {
+            setIsDownloading(false);
         }
     };
 
@@ -137,13 +141,36 @@ const PaymentReceiptDetail = () => {
                             <Button
                                 variant="outline-primary"
                                 size="sm"
+                                disabled={isDownloading}
                                 onClick={handleDownload}
                                 className="d-flex align-items-center shadow-sm"
                                 style={{ fontSize: '0.84rem', fontWeight: 500 }}
                             >
-                                <FaFileDownload size={12} style={{ marginRight: '0.45rem' }} />
-                                <span>Download PDF Voucher</span>
+                                {isDownloading ? (
+                                    <>
+                                        <Spinner as="span" animation="border" size="sm" className="me-1.5" style={{ width: '0.75rem', height: '0.75rem' }} />
+                                        <span>Downloading PDF...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <FaFileDownload size={12} style={{ marginRight: '0.45rem' }} />
+                                        <span>Download PDF Voucher</span>
+                                    </>
+                                )}
                             </Button>
+
+                            {!isCancelled && (
+                                <Button
+                                    variant="outline-primary"
+                                    size="sm"
+                                    onClick={() => setShowEditModal(true)}
+                                    className="d-flex align-items-center shadow-sm"
+                                    style={{ fontSize: '0.84rem', fontWeight: 500 }}
+                                >
+                                    <FaPen size={11} style={{ marginRight: '0.45rem' }} />
+                                    <span>Edit Details</span>
+                                </Button>
+                            )}
 
                             {!isCancelled && (
                                 <Button
@@ -352,6 +379,15 @@ const PaymentReceiptDetail = () => {
                 onHide={() => setCancelModalOpen(false)}
                 payment={payment}
             />
+
+            {/* Edit Metadata Modal */}
+            {payment && (
+                <EditPaymentMetadataModal
+                    show={showEditModal}
+                    onHide={() => setShowEditModal(false)}
+                    payment={payment}
+                />
+            )}
 
             {/* Apply Advance Modal */}
             {payment && (

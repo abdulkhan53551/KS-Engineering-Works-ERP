@@ -10,9 +10,6 @@ import { Button } from "react-bootstrap";
 // header
 import Header from "../../components/partials/dashboard/HeaderStyle/header";
 
-//subheader
-import SubHeader from "../../components/partials/dashboard/HeaderStyle/sub-header";
-
 //sidebar
 import Sidebar from "../../components/partials/dashboard/SidebarStyle/sidebar";
 
@@ -53,6 +50,7 @@ const Default = memo((props) => {
   // const pageLayout = useSelector(SettingSelector.page_layout);
   const appName = useSelector(SettingSelector.app_name);
   const { activeFirm, activeBranch } = useSelector((state) => state.firmReducer || {});
+  const brandTitle = activeFirm?.trade_name || activeFirm?.firm_name || (appName && appName !== 'Hope UI' ? appName : 'K.S. Engineering');
   const tenantKey = `${activeFirm?.id || 'all'}_${activeBranch?.id || 'all'}`;
   useEffect(() => { });
 
@@ -160,14 +158,13 @@ const Default = memo((props) => {
   return (
     <Fragment>
       <Loader />
-      <Sidebar app_name={appName} />
+      <Sidebar app_name={brandTitle} />
       <Tour />
       <main className="main-content">
         <div className="position-relative">
           <Header />
-          <SubHeader />
         </div>
-        <div className="py-0 conatiner-fluid content-inner mt-n5">
+        <div className="container-fluid content-inner py-3 px-3">
           {/* <DefaultRouter /> */}
           <Outlet key={tenantKey} />
         </div>
