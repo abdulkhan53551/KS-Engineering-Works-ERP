@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useRef } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Row, Col, Form, Card, FormCheck, Button, Badge, Spinner } from 'react-bootstrap';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import Flatpickr from "react-flatpickr";
@@ -8,6 +8,7 @@ import useHandleSubmit from '../hooks/useHandleSubmit';
 import SubmitButton from '../../../components/SubmitButton';
 import QuickPaymentModal from '../../payments/components/modals/QuickPaymentModal';
 import { useGetInvoiceChallanById } from '../../invoice-challan/hooks/useApi';
+import { useActiveFirmSettings, useHydrateModuleDefaults } from '../../settings/hooks/useSettings';
 import {
    FaRegCalendarAlt,
    FaTimes,
@@ -123,6 +124,9 @@ const InvoiceForm = ({ mode }) => {
    const isEditMode = !!(mode === 'edit');
 
    const isDuplicateMode = !!(mode === 'duplicate');
+
+   const { firmSettings } = useActiveFirmSettings();
+   const autoRoundOffEnabled = firmSettings?.defaults?.invoice?.autoRoundOff !== false;
 
    const { data: sourceChallan } = useGetInvoiceChallanById(fromChallanId ? Number(fromChallanId) : 0);
 
@@ -286,6 +290,17 @@ const InvoiceForm = ({ mode }) => {
    });
    useFormInit({ invoice, mode, setValue, reset, control, defaultFormValue });
 
+   useHydrateModuleDefaults({
+      enabled: !isEditMode && !isDuplicateMode,
+      defaults: firmSettings?.defaults?.invoice,
+      onApply: (invDefs) => {
+         const days = Math.max(0, Number(invDefs.dueDays ?? 0));
+         const invDate = getValues('invoiceDate') || new Date();
+         setValue('dueDays', days, { shouldDirty: false });
+         setValue('dueDate', moment(invDate).add(days, 'days').toDate(), { shouldDirty: false });
+      }
+   });
+
    // Conversion from existing Delivery Challan
    useEffect(() => {
       if (!isEditMode && fromChallanId && sourceChallan && Object.keys(sourceChallan).length > 0) {
@@ -343,7 +358,8 @@ const InvoiceForm = ({ mode }) => {
       companyGstin: invoice?.firm_gstin || invoice?.companyGstin,
       companyStateId: invoice?.companyStateId || 12,
       supplierGstCode: invoice?.firm_gstin ? invoice.firm_gstin.substring(0, 2) : "27",
-      statesList: billingStates
+      statesList: billingStates,
+      autoRoundOffEnabled: !isEditMode ? autoRoundOffEnabled : true
    });
 
    // 5. Linked Document Modules (Challan, PO, E-Way Bill)
@@ -1527,8 +1543,8 @@ const InvoiceForm = ({ mode }) => {
                                                       <FaUndo size={10} /> Reset to Auto
                                                    </Button>
                                                 ) : (
-                                                   <span className="badge bg-success-subtle text-success small py-1 px-2 border border-success-subtle">
-                                                      Auto-Calculated
+                                                   <span className={`badge small py-1 px-2 border ${(!isEditMode && !autoRoundOffEnabled) ? 'bg-secondary-subtle text-secondary border-secondary-subtle' : 'bg-success-subtle text-success border-success-subtle'}`}>
+                                                      {(!isEditMode && !autoRoundOffEnabled) ? 'Auto Round-Off Off' : 'Auto-Calculated'}
                                                    </span>
                                                 )}
                                              </div>

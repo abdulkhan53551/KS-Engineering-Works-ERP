@@ -1,16 +1,15 @@
-import React, { useMemo } from 'react';
+import React, { useEffect } from 'react';
 import { Row, Col, Form, Card, Button, Table } from 'react-bootstrap';
 import { useParams, useNavigate } from 'react-router-dom';
 import Flatpickr from "react-flatpickr";
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { joiResolver } from '@hookform/resolvers/joi';
-import { useQueryClient } from '@tanstack/react-query';
-import { useGetInvoiceChallanById } from '../hooks/useApi';
+import { useGetInvoiceChallanById, useNextChallanNumber } from '../hooks/useApi';
+import { useActiveFirmSettings, useHydrateModuleDefaults } from '../../settings/hooks/useSettings';
 import useHandleSubmit from '../hooks/useHandleSubmit';
 import useFormInit from '../hooks/useFormInit';
 import useChallanPartySync from '../hooks/useChallanPartySync';
 import useChallanItems from '../hooks/useChallanItems';
-import { getPreviewNextChallanNumber } from '../utils/challanNumbering';
 import { createInvoiceChallanValidationSchema, updateInvoiceChallanValidationSchema } from '../../../validation/invoiceChallan.validation';
 import SubmitButton from '../../../components/SubmitButton';
 import { 
@@ -89,13 +88,10 @@ const defaultFormValue = {
 const InvoiceChallan = ({ mode }) => {
    const { id: challanId } = useParams();
    const navigate = useNavigate();
-   const queryClient = useQueryClient();
    const isEditMode = Boolean(mode === 'edit');
 
-   // Calculate preview challan number synchronously from React Query cache for instant 0-lag initial state
-   const initialPreviewChallanNo = useMemo(() => {
-      return !isEditMode ? getPreviewNextChallanNumber(queryClient) : '';
-   }, [isEditMode, queryClient]);
+   const { data: nextChallanNumber = '' } = useNextChallanNumber(!isEditMode);
+   const { firmSettings } = useActiveFirmSettings();
 
    const {
       register, handleSubmit, setValue, getValues, reset, control, formState: { errors }
@@ -105,8 +101,23 @@ const InvoiceChallan = ({ mode }) => {
       reValidateMode: "onChange",
       defaultValues: {
          invoiceId: null,
-         ...defaultFormValue,
-         challanNo: initialPreviewChallanNo
+         ...defaultFormValue
+      }
+   });
+
+   useEffect(() => {
+      if (!isEditMode && nextChallanNumber) {
+         setValue('challanNo', nextChallanNumber);
+      }
+   }, [isEditMode, nextChallanNumber, setValue]);
+
+   useHydrateModuleDefaults({
+      enabled: !isEditMode,
+      defaults: firmSettings?.defaults?.challan,
+      onApply: (cDefs) => {
+         if (cDefs.termsAndConditions && !getValues('notes')) {
+            setValue('notes', cDefs.termsAndConditions, { shouldDirty: false });
+         }
       }
    });
 

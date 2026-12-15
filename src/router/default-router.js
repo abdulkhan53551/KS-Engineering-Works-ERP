@@ -9,6 +9,7 @@ import Default from '../layouts/dashboard/default';
 import ProtectedRoute from '../providers/ProtectedRoute';
 import FirmList from '../views/firms/FirmList';
 import FirmForm from '../views/firms/FirmForm';
+import SettingsPage from '../views/settings/pages/SettingsPage';
 import InvoiceChallan from '../views/invoice-challan/pages/InvoiceChallanForm';
 import InvoiceForm from '../views/invoice/pages/InvoiceForm';
 import InvoiceList from '../views/invoice/pages/InvoiceList';
@@ -66,6 +67,9 @@ export const DefaultRouter = [
                     { path: 'dashboard', element: <Index /> },
 
                     /* Organization */
+                    // Settings Route
+                    { path: 'settings', element: <SettingsPage /> },
+
                     // Firm Routes
                     { path: 'firms', element: <FirmList /> },
                     { path: 'firms/create', element: <FirmForm mode="create" /> },

@@ -2,6 +2,16 @@ import api from "../../lib/axios";
 import { requestMethod } from "../../utilities/api/constants";
 import { asyncHandler } from "../../utilities/asyncHandler";
 
+// Get next expected challan number
+export const getNextChallanNumber = asyncHandler(async () => {
+    const res = await api.request({
+        url: '/invoice-challan/next-number',
+        method: requestMethod.GET
+    });
+
+    return res.data;
+});
+
 // Get invoice challan pagination
 export const getInvoiceChallanPagination = asyncHandler(async ({ page = 1, pageSize = 10, search = '', trash = false }) => {
     const params = { page, pageSize };

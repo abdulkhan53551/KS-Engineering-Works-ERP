@@ -161,6 +161,8 @@ export const useQuotationSubmit = ({
         } else if (isEditMode) {
             updateMutation.mutate({ id, data: payload });
         } else {
+            // Backend solely assigns atomic consecutive quotation_no under document_sequences
+            delete payload.quotationNo;
             createMutation.mutate(payload);
         }
     }, [
