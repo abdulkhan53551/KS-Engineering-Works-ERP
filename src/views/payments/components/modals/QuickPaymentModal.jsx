@@ -194,7 +194,7 @@ const QuickPaymentModal = ({ show, onHide, invoice }) => {
                 const currentCash = parseFloat(watchTotalAmount) || 0;
                 if (currentCash + num + currentWriteOff > balDue + 0.0001) {
                     const adjustedCash = Math.max(0, Math.round((balDue - num - currentWriteOff) * 100) / 100);
-                    const adjustedCashStr = adjustedCash > 0 ? String(adjustedCash) : '';
+                    const adjustedCashStr = String(adjustedCash);
                     setValue('totalAmount', adjustedCashStr, { shouldValidate: false, shouldDirty: true });
                     setValue('allocatedAmount', adjustedCashStr, { shouldValidate: false });
                     clearErrors('totalAmount');
@@ -218,7 +218,7 @@ const QuickPaymentModal = ({ show, onHide, invoice }) => {
                 const currentCash = parseFloat(watchTotalAmount) || 0;
                 if (currentCash + currentTds + num > balDue + 0.0001) {
                     const adjustedCash = Math.max(0, Math.round((balDue - currentTds - num) * 100) / 100);
-                    const adjustedCashStr = adjustedCash > 0 ? String(adjustedCash) : '';
+                    const adjustedCashStr = String(adjustedCash);
                     setValue('totalAmount', adjustedCashStr, { shouldValidate: false, shouldDirty: true });
                     setValue('allocatedAmount', adjustedCashStr, { shouldValidate: false });
                     clearErrors('totalAmount');
@@ -228,9 +228,10 @@ const QuickPaymentModal = ({ show, onHide, invoice }) => {
         }
 
         // Handles empty string or lone decimal point "."
-        setValue(fieldName, clean, { shouldValidate: false, shouldDirty: true });
+        const nextVal = (fieldName === 'totalAmount' && clean === '') ? '0' : clean;
+        setValue(fieldName, nextVal, { shouldValidate: false, shouldDirty: true });
         if (fieldName === 'totalAmount') {
-            const num = parseFloat(clean) || 0;
+            const num = parseFloat(nextVal) || 0;
             const currentTds = parseFloat(watchTds) || 0;
             const currentWriteOff = parseFloat(watchWriteOff) || 0;
             const maxAllowedCash = Math.max(0, Math.round((balDue - currentTds - currentWriteOff) * 100) / 100);
@@ -470,9 +471,10 @@ const QuickPaymentModal = ({ show, onHide, invoice }) => {
                                 className="hero-input"
                                 autoComplete="off"
                                 onWheel={(e) => e.currentTarget.blur()}
-                                {...register('totalAmount')}
-                                value={watchTotalAmount || ''}
-                                onChange={(e) => handleAmountChange(e.target.value, 'totalAmount')}
+                                {...register('totalAmount', {
+                                    onChange: (e) => handleAmountChange(e.target.value, 'totalAmount')
+                                })}
+                                value={watchTotalAmount ?? ''}
                             />
                         </div>
 
