@@ -1,7 +1,138 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useWatch } from "react-hook-form";
+import Decimal from "decimal.js";
 import useGst from "../../../hooks/useGst";
 import { resolveSupplierGstCode, resolveRecipientGstCode, determineIsInterState } from "../../../utilities/gstStateHelper";
+
+const toDec = (val) => {
+    if (val === "" || val === null || val === undefined || typeof val === "boolean") {
+        return new Decimal(0);
+    }
+    try {
+        const d = new Decimal(val);
+        return d.isFinite() ? d : new Decimal(0);
+    } catch {
+        return new Decimal(0);
+    }
+};
+
+export const calculateInvoiceLineItems = ({
+    items = [],
+    invoiceDiscount = 0,
+    isInterState = false,
+    getGstRate = () => 0
+}) => {
+    if (!Array.isArray(items) || items.length === 0) {
+        return [];
+    }
+
+    const totalSubTotal = items.reduce(
+        (sum, it) => sum.plus(toDec(it.qty).times(toDec(it.rate)).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)),
+        new Decimal(0)
+    );
+
+    if (totalSubTotal.eq(0)) {
+        return items;
+    }
+
+    const invoiceDiscountDec = toDec(invoiceDiscount).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+    let distributedSum = new Decimal(0);
+
+    return items.map((item, index) => {
+        const subTotal = toDec(item.qty).times(toDec(item.rate)).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+
+        // proportionate discount
+        let discount = subTotal.div(totalSubTotal).times(invoiceDiscountDec).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+
+        // last item tolerance fix
+        if (index === items.length - 1) {
+            discount = Decimal.max(0, invoiceDiscountDec.minus(distributedSum).toDecimalPlaces(2, Decimal.ROUND_HALF_UP));
+        } else {
+            distributedSum = distributedSum.plus(discount);
+        }
+
+        const taxableAmount = Decimal.max(0, subTotal.minus(discount)).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+
+        // GST rate
+        const gstRateDec = toDec(getGstRate(item.gstSlabId));
+        const cgstRateDec = isInterState ? new Decimal(0) : gstRateDec.div(2);
+        const sgstRateDec = isInterState ? new Decimal(0) : gstRateDec.div(2);
+        const igstRateDec = isInterState ? gstRateDec : new Decimal(0);
+
+        // TAX calculations per item using Decimal ROUND_HALF_UP (avoids IEEE-754 .xx5 drift)
+        const cgst = taxableAmount.times(cgstRateDec).div(100).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+        const sgst = taxableAmount.times(sgstRateDec).div(100).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+        const igst = taxableAmount.times(igstRateDec).div(100).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+
+        const total = taxableAmount.plus(cgst).plus(sgst).plus(igst).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+
+        return {
+            ...item,
+            subTotal: subTotal.toNumber(),
+            discountAmount: discount.toNumber(),
+            taxableAmount: taxableAmount.toNumber(),
+            cgst: cgst.toNumber(),
+            sgst: sgst.toNumber(),
+            igst: igst.toNumber(),
+            total: total.toNumber()
+        };
+    });
+};
+
+export const summarizeInvoiceItems = ({
+    items = [],
+    otherCharges = 0,
+    roundOffManual = false,
+    userRoundOff = 0,
+    isInterState = false,
+    autoRoundOffEnabled = true
+}) => {
+    let subTotal = new Decimal(0);
+    let taxableAmount = new Decimal(0);
+    let cgst = new Decimal(0);
+    let sgst = new Decimal(0);
+    let igst = new Decimal(0);
+    let totalQty = new Decimal(0);
+
+    items.forEach(item => {
+        subTotal = subTotal.plus(toDec(item.subTotal));
+        taxableAmount = taxableAmount.plus(toDec(item.taxableAmount));
+        cgst = cgst.plus(toDec(item.cgst));
+        sgst = sgst.plus(toDec(item.sgst));
+        igst = igst.plus(toDec(item.igst));
+        totalQty = totalQty.plus(toDec(item.qty));
+    });
+
+    const finalOtherCharges = toDec(otherCharges).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+    const totalBeforeRound = taxableAmount
+        .plus(cgst)
+        .plus(sgst)
+        .plus(igst)
+        .plus(finalOtherCharges);
+    const autoRoundedTotal = totalBeforeRound.toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
+    const autoRoundOff = autoRoundOffEnabled
+        ? autoRoundedTotal.minus(totalBeforeRound).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+        : new Decimal(0);
+
+    const finalRoundOff = roundOffManual
+        ? toDec(userRoundOff).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+        : autoRoundOff;
+    const finalTotal = totalBeforeRound.plus(finalRoundOff).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+
+    return {
+        items,
+        totalItemsCount: items.length,
+        totalQty: totalQty.toNumber(),
+        subTotal: subTotal.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber(),
+        taxableAmount: taxableAmount.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber(),
+        cgst: cgst.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber(),
+        sgst: sgst.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber(),
+        igst: igst.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber(),
+        isInterState,
+        roundOff: finalRoundOff.toNumber(),
+        total: finalTotal.toNumber()
+    };
+};
 
 const useInvoiceCalculation = (props) => {
     const {
@@ -103,67 +234,11 @@ const useInvoiceCalculation = (props) => {
 
         prevCalculationSignatureRef.current = calculationSignature;
 
-        const totalSubTotal = items.reduce(
-            (sum, it) => sum + (Number(it.qty || 0) * Number(it.rate || 0)),
-            0
-        );
-
-        if (totalSubTotal === 0) {
-            cachedItemsWithDiscountRef.current = items;
-            return items;
-        }
-
-        let distributedSum = 0;
-
-        const updatedItems = items.map((item, index) => {
-            const subTotal = Number(item.qty || 0) * Number(item.rate || 0);
-
-            // proportionate discount
-            let discount = (subTotal / totalSubTotal) * Number(invoiceDiscount || 0);
-            discount = Number(discount.toFixed(2));
-            distributedSum += discount;
-
-            // last item tolerance fix
-            if (index === items.length - 1) {
-                const tolerance = Number(invoiceDiscount || 0) - distributedSum;
-                discount += Number(tolerance.toFixed(2));
-            }
-
-            const taxableAmount = Math.max(0, subTotal - discount);
-
-            // GST rate
-            const gstRate = getGstRate(item.gstSlabId);
-            let cgstRate = 0;
-            let sgstRate = 0;
-            let igstRate = 0;
-
-            if (isInterState) {
-                igstRate = Number(gstRate || 0);
-                cgstRate = 0;
-                sgstRate = 0;
-            } else {
-                cgstRate = Number(gstRate / 2) || 0;
-                sgstRate = Number(gstRate / 2) || 0;
-                igstRate = 0;
-            }
-
-            // TAX calculations per item
-            const cgst = taxableAmount * (Number(cgstRate || 0) / 100);
-            const sgst = taxableAmount * (Number(sgstRate || 0) / 100);
-            const igst = taxableAmount * (Number(igstRate || 0) / 100);
-
-            const total = taxableAmount + cgst + sgst + igst;
-
-            return {
-                ...item,
-                subTotal: Number(subTotal.toFixed(2)),
-                discountAmount: Number(discount.toFixed(2)),
-                taxableAmount: Number(taxableAmount.toFixed(2)),
-                cgst: Number(cgst.toFixed(2)),
-                sgst: Number(sgst.toFixed(2)),
-                igst: Number(igst.toFixed(2)),
-                total: Number(total.toFixed(2))
-            };
+        const updatedItems = calculateInvoiceLineItems({
+            items,
+            invoiceDiscount,
+            isInterState,
+            getGstRate
         });
 
         cachedItemsWithDiscountRef.current = updatedItems;
@@ -175,40 +250,14 @@ const useInvoiceCalculation = (props) => {
     // --------------------------------------------------
     const invoiceSummary = useMemo(() => {
         if (!itemsWithDiscount) return {};
-
-        let subTotal = 0, taxableAmount = 0, cgst = 0, sgst = 0, igst = 0, totalQty = 0;
-
-        itemsWithDiscount.forEach(item => {
-            subTotal += Number(item.subTotal || 0);
-            taxableAmount += Number(item.taxableAmount || 0);
-            cgst += Number(item.cgst || 0);
-            sgst += Number(item.sgst || 0);
-            igst += Number(item.igst || 0);
-            totalQty += Number(item.qty || 0);
-        });
-
-        const finalOtherCharges = Number(otherCharges || 0);
-
-        const totalBeforeRound = taxableAmount + cgst + sgst + igst + finalOtherCharges;
-        const autoRoundedTotal = Math.round(totalBeforeRound);
-        const autoRoundOff = autoRoundOffEnabled ? (autoRoundedTotal - totalBeforeRound) : 0;
-
-        const finalRoundOff = Number(roundOffManual ? userRoundOff : autoRoundOff);
-        const finalTotal = totalBeforeRound + finalRoundOff;
-
-        return {
+        return summarizeInvoiceItems({
             items: itemsWithDiscount,
-            totalItemsCount: itemsWithDiscount.length,
-            totalQty,
-            subTotal,
-            taxableAmount,
-            cgst,
-            sgst,
-            igst,
+            otherCharges,
+            roundOffManual,
+            userRoundOff,
             isInterState,
-            roundOff: finalRoundOff,
-            total: finalTotal
-        };
+            autoRoundOffEnabled
+        });
     }, [itemsWithDiscount, roundOffManual, userRoundOff, otherCharges, isInterState, autoRoundOffEnabled]);
 
     useEffect(() => {
@@ -222,7 +271,7 @@ const useInvoiceCalculation = (props) => {
             return;
         }
 
-        const isDiff = (a, b) => Number(a || 0).toFixed(2) !== Number(b || 0).toFixed(2);
+        const isDiff = (a, b) => toDec(a).toFixed(2) !== toDec(b).toFixed(2);
 
         // update items with new calculation only if any scalar values actually differ
         invoiceSummary.items?.forEach((item, index) => {

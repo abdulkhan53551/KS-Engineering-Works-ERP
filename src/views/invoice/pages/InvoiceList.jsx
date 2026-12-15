@@ -53,8 +53,15 @@ import useInvoiceFilters from '../hooks/useInvoiceFilters';
 import useTrashActions from '../../../hooks/useTrashActions';
 import useBranchAction from '../../../hooks/useBranchAction';
 import TableActionMenu, { useTableActionMenu } from '../../../components/common/TableActionMenu';
+import { usePermission } from '../../../hooks/usePermission';
 
 const InvoiceList = () => {
+    const { can } = usePermission();
+    const canCreate = can('invoices', 'create');
+    const canUpdate = can('invoices', 'update');
+    const canDelete = can('invoices', 'delete');
+    const canPrint = can('invoices', 'print');
+    const canCreatePayment = can('payments', 'create');
     // Trash Action Helpers
     const {
         confirmSoftDelete,
@@ -434,11 +441,13 @@ const InvoiceList = () => {
                             </div>
 
                             <div className="d-flex align-items-center gap-2.5 flex-wrap">
-                                <TrashTabFilter
-                                    isTrash={isTrash}
-                                    onTabChange={handleTabChange}
-                                />
-                                {!isTrash && (
+                                {canDelete && (
+                                    <TrashTabFilter
+                                        isTrash={isTrash}
+                                        onTabChange={handleTabChange}
+                                    />
+                                )}
+                                {!isTrash && canCreate && (
                                     <Button
                                         type="button"
                                         variant="primary"
@@ -453,23 +462,25 @@ const InvoiceList = () => {
                             </div>
                         </Card.Header>
 
-                        <BulkActionBar
-                            selectedCount={selectedCount}
-                            isTrash={isTrash}
-                            onBulkDelete={() => confirmBulkSoftDelete(selectedCount, () => {
-                                bulkDeleteInvoices({ ids: selectedIds, isPermanentDelete: false });
-                                handleDeselectAll();
-                            })}
-                            onBulkRestore={() => confirmBulkRestore(selectedCount, () => {
-                                bulkRestoreInvoices({ ids: selectedIds });
-                                handleDeselectAll();
-                            })}
-                            onBulkPermanentDelete={() => confirmBulkPermanentDelete(selectedCount, () => {
-                                bulkDeleteInvoices({ ids: selectedIds, isPermanentDelete: true });
-                                handleDeselectAll();
-                            })}
-                            onDeselectAll={handleDeselectAll}
-                        />
+                        {canDelete && (
+                            <BulkActionBar
+                                selectedCount={selectedCount}
+                                isTrash={isTrash}
+                                onBulkDelete={() => confirmBulkSoftDelete(selectedCount, () => {
+                                    bulkDeleteInvoices({ ids: selectedIds, isPermanentDelete: false });
+                                    handleDeselectAll();
+                                })}
+                                onBulkRestore={() => confirmBulkRestore(selectedCount, () => {
+                                    bulkRestoreInvoices({ ids: selectedIds });
+                                    handleDeselectAll();
+                                })}
+                                onBulkPermanentDelete={() => confirmBulkPermanentDelete(selectedCount, () => {
+                                    bulkDeleteInvoices({ ids: selectedIds, isPermanentDelete: true });
+                                    handleDeselectAll();
+                                })}
+                                onDeselectAll={handleDeselectAll}
+                            />
+                        )}
 
                         <Card.Body className="px-0">
                             {/* Professional Controls & Filter Toolbar */}
@@ -820,13 +831,17 @@ const InvoiceList = () => {
                                                         </td>
                                                         <td style={{ padding: '0.65rem 0.6rem' }}>
                                                             <div className="d-flex align-items-center gap-1.5 flex-wrap">
-                                                                <Link
-                                                                    to={`/sales/invoice/${item.invoiceId}/edit`}
-                                                                    className="invoice-no-link"
-                                                                    title="View / Edit Invoice"
-                                                                >
-                                                                    {item.invoiceNo}
-                                                                </Link>
+                                                                {canUpdate ? (
+                                                                    <Link
+                                                                        to={`/sales/invoice/${item.invoiceId}/edit`}
+                                                                        className="invoice-no-link"
+                                                                        title="View / Edit Invoice"
+                                                                    >
+                                                                        {item.invoiceNo}
+                                                                    </Link>
+                                                                ) : (
+                                                                    <span className="invoice-no-link">{item.invoiceNo}</span>
+                                                                )}
                                                                 {item.firmBranchCode && (
                                                                     <Badge bg="soft-secondary" className="text-secondary border small px-1.5 py-0.5" style={{ fontSize: '0.62rem' }} title={`Branch: ${item.firmBranchName || item.firmBranchCode}`}>
                                                                         {item.firmBranchCode}
@@ -940,7 +955,7 @@ const InvoiceList = () => {
                                                                 {!isTrash ? (
                                                                     <>
                                                                         {/* Primary Action Button */}
-                                                                        {item.status !== 'Cancelled' && hasBalance ? (
+                                                                        {item.status !== 'Cancelled' && hasBalance && canCreatePayment ? (
                                                                             <Button
                                                                                 size="sm"
                                                                                 className="btn-action-primary-pay d-flex align-items-center gap-1"
@@ -955,7 +970,7 @@ const InvoiceList = () => {
                                                                                 <FaMoneyCheckAlt size={12} />
                                                                                 <span>Pay</span>
                                                                             </Button>
-                                                                        ) : (
+                                                                        ) : canPrint ? (
                                                                             <Button
                                                                                 variant="light"
                                                                                 size="sm"
@@ -970,7 +985,7 @@ const InvoiceList = () => {
                                                                                     <FaDownload size={11} className="text-secondary" />
                                                                                 )}
                                                                             </Button>
-                                                                        )}
+                                                                        ) : null}
 
                                                                         {/* Secondary Actions 3-Dots Button */}
                                                                         <TableActionMenu.Trigger
@@ -979,7 +994,7 @@ const InvoiceList = () => {
                                                                             onClick={(e) => toggleMenu(item.invoiceId, item, e.currentTarget)}
                                                                         />
                                                                     </>
-                                                                ) : (
+                                                                ) : canDelete ? (
                                                                     <div className="d-flex align-items-center gap-1.5">
                                                                         <Button
                                                                             variant="outline-success"
@@ -1000,7 +1015,7 @@ const InvoiceList = () => {
                                                                             <FaExclamationTriangle size={11} />
                                                                         </Button>
                                                                     </div>
-                                                                )}
+                                                                ) : null}
                                                             </div>
                                                         </td>
                                                     </tr>
@@ -1086,54 +1101,60 @@ const InvoiceList = () => {
                                 <span>Payment History</span>
                             </Dropdown.Item>
 
-                            <Dropdown.Item
-                                className="d-flex align-items-center gap-2"
-                                disabled={isInvoiceDownloading(item.invoiceId)}
-                                onClick={() => downloadInvoice({ invoiceId: item.invoiceId, invoiceNo: item.invoiceNo })}
-                            >
-                                {isInvoiceDownloading(item.invoiceId) ? (
-                                    <>
-                                        <Spinner animation="border" size="sm" style={{ width: '12px', height: '12px' }} />
-                                        <span>Generating PDF...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <FaDownload size={12} className="text-muted" />
-                                        <span>Download PDF</span>
-                                    </>
-                                )}
-                            </Dropdown.Item>
+                            {canPrint && (
+                                <Dropdown.Item
+                                    className="d-flex align-items-center gap-2"
+                                    disabled={isInvoiceDownloading(item.invoiceId)}
+                                    onClick={() => downloadInvoice({ invoiceId: item.invoiceId, invoiceNo: item.invoiceNo })}
+                                >
+                                    {isInvoiceDownloading(item.invoiceId) ? (
+                                        <>
+                                            <Spinner animation="border" size="sm" style={{ width: '12px', height: '12px' }} />
+                                            <span>Generating PDF...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <FaDownload size={12} className="text-muted" />
+                                            <span>Download PDF</span>
+                                        </>
+                                    )}
+                                </Dropdown.Item>
+                            )}
 
-                            <Dropdown.Item
-                                as={Link}
-                                to={`/sales/invoice/${item.invoiceId}/edit`}
-                                className="d-flex align-items-center gap-2"
-                            >
-                                {item.status === 'Cancelled' ? (
-                                    <>
-                                        <FaEye size={12} className="text-muted" />
-                                        <span>View Details</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <FaPen size={12} className="text-muted" />
-                                        <span>Edit Invoice</span>
-                                    </>
-                                )}
-                            </Dropdown.Item>
+                            {canUpdate && (
+                                <Dropdown.Item
+                                    as={Link}
+                                    to={`/sales/invoice/${item.invoiceId}/edit`}
+                                    className="d-flex align-items-center gap-2"
+                                >
+                                    {item.status === 'Cancelled' ? (
+                                        <>
+                                            <FaEye size={12} className="text-muted" />
+                                            <span>View Details</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <FaPen size={12} className="text-muted" />
+                                            <span>Edit Invoice</span>
+                                        </>
+                                    )}
+                                </Dropdown.Item>
+                            )}
 
-                            <Dropdown.Item
-                                as={Link}
-                                to={`/sales/invoice/${item.invoiceId}/duplicate`}
-                                className="d-flex align-items-center gap-2"
-                            >
-                                <FaCopy size={12} className="text-muted" />
-                                <span>Duplicate / Clone</span>
-                            </Dropdown.Item>
+                            {canCreate && (
+                                <Dropdown.Item
+                                    as={Link}
+                                    to={`/sales/invoice/${item.invoiceId}/duplicate`}
+                                    className="d-flex align-items-center gap-2"
+                                >
+                                    <FaCopy size={12} className="text-muted" />
+                                    <span>Duplicate / Clone</span>
+                                </Dropdown.Item>
+                            )}
 
-                            <Dropdown.Divider className="my-1" />
+                            {(canUpdate || canDelete) && <Dropdown.Divider className="my-1" />}
 
-                            {item.status !== 'Cancelled' && (
+                            {canUpdate && item.status !== 'Cancelled' && (
                                 <Dropdown.Item
                                     className="d-flex align-items-center gap-2 text-danger"
                                     disabled={paid > 0}
@@ -1145,13 +1166,15 @@ const InvoiceList = () => {
                                 </Dropdown.Item>
                             )}
 
-                            <Dropdown.Item
-                                className="d-flex align-items-center gap-2 text-danger"
-                                onClick={() => confirmSoftDelete(`Invoice "${item.invoiceNo}"`, () => deleteInvoice({ id: item.invoiceId, isPermanentDelete: false }))}
-                            >
-                                <FaTrash size={12} />
-                                <span>Move to Bin</span>
-                            </Dropdown.Item>
+                            {canDelete && (
+                                <Dropdown.Item
+                                    className="d-flex align-items-center gap-2 text-danger"
+                                    onClick={() => confirmSoftDelete(`Invoice "${item.invoiceNo}"`, () => deleteInvoice({ id: item.invoiceId, isPermanentDelete: false }))}
+                                >
+                                    <FaTrash size={12} />
+                                    <span>Move to Bin</span>
+                                </Dropdown.Item>
+                            )}
                         </>
                     );
                 }}

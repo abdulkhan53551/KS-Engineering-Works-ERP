@@ -193,7 +193,8 @@ export const bulkRestoreInvoices = asyncHandler(async ({ ids = [] }) => {
 
 // Get unmapped invoice challan by invoice id
 export const getUnmappedInvoiceChallanByInvoiceId = asyncHandler(async (id, partyId = null) => {
-    let url = `/invoice-challan/invoice/${id}?includeUnmappedChallans=true`;
+    const safeId = id || 0;
+    let url = `/invoice-challan/invoice/${safeId}?includeUnmappedChallans=true`;
     if (partyId) {
         url += `&partyId=${partyId}`;
     }
@@ -206,9 +207,14 @@ export const getUnmappedInvoiceChallanByInvoiceId = asyncHandler(async (id, part
 })
 
 // Get unmapped purchase order by invoice id
-export const getUnmappedPurchaseOrderByInvoiceId = asyncHandler(async (id) => {
+export const getUnmappedPurchaseOrderByInvoiceId = asyncHandler(async (id, partyId = null) => {
+    const safeId = id || 0;
+    let url = `/purchase-order/invoice/${safeId}?includeUnmappedPurchaseOrders=true`;
+    if (partyId) {
+        url += `&partyId=${partyId}`;
+    }
     const res = await api.request({
-        url: `/purchase-order/invoice/${id}?includeUnmappedPurchaseOrders=true`,
+        url,
         method: requestMethod.GET
     });
 
@@ -217,8 +223,9 @@ export const getUnmappedPurchaseOrderByInvoiceId = asyncHandler(async (id) => {
 
 // Get unmapped eway bill by invoice id
 export const getUnmappedEwayBillByInvoiceId = asyncHandler(async (id) => {
+    const safeId = id || 0;
     const res = await api.request({
-        url: `/ewaybill/invoice/${id}?includeUnmappedEwayBills=true`,
+        url: `/ewaybill/invoice/${safeId}?includeUnmappedEwayBills=true`,
         method: requestMethod.GET
     });
 

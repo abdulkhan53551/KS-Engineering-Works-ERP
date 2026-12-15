@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
-import { Row, Col, Image, Form, Button, Spinner, Alert } from 'react-bootstrap';
+import { Row, Col, Form, Button, Spinner, Alert } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import Card from '../../../components/Card';
+import { AuthLayoutShell } from '../../auth/components/AuthBrandElements';
 import { useForm } from 'react-hook-form';
 import { joiResolver } from '@hookform/resolvers/joi';
 import { signupSchema } from '../../../validation/auth.validation';
 import { useRegister } from '../../auth/hooks/api.hooks';
-
-// img
-import auth5 from '../../../assets/images/auth/05.png';
 
 const SignUp = () => {
    const [submitted, setSubmitted] = useState(false);
@@ -34,26 +31,13 @@ const SignUp = () => {
    };
 
    return (
-      <section className="login-content">
-         <Row className="m-0 align-items-center bg-white vh-100">
-            <div className="col-md-6 d-md-block d-none bg-primary p-0 mt-n1 vh-100 overflow-hidden">
-               <Image src={auth5} className="Image-fluid gradient-main animated-scaleX" alt="images" />
-            </div>
-            <Col md="6">
-               <Row className="justify-content-center">
-                  <Col md="10">
-                     <Card className="card-transparent auth-card shadow-none d-flex justify-content-center mb-0">
-                        <Card.Body>
-                           <Link to="/sign-in" className="navbar-brand d-flex align-items-center mb-3">
-                              <svg width="30" className="text-primary" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                 <rect x="-0.757324" y="19.2427" width="28" height="4" rx="2" transform="rotate(-45 -0.757324 19.2427)" fill="currentColor" />
-                                 <rect x="7.72803" y="27.728" width="28" height="4" rx="2" transform="rotate(-45 7.72803 27.728)" fill="currentColor" />
-                                 <rect x="10.5366" y="16.3945" width="16" height="4" rx="2" transform="rotate(45 10.5366 16.3945)" fill="currentColor" />
-                                 <rect x="10.5562" y="-0.556152" width="28" height="4" rx="2" transform="rotate(45 10.5562 -0.556152)" fill="currentColor" />
-                              </svg>
-                              <h4 className="logo-title ms-3">KS Engineering Works</h4>
-                           </Link>
-
+      <AuthLayoutShell
+         title={submitted ? undefined : 'Create Account'}
+         subtitle={submitted ? undefined : 'Request access to the KS ERP workspace.'}
+         maxWidth="460px"
+         brandHref="/sign-in"
+         visualPosition="left"
+      >
                            {submitted ? (
                               <div className="text-center py-4">
                                  <div className="avatar avatar-80 bg-soft-success text-success rounded-circle mx-auto mb-4 d-flex align-items-center justify-content-center" style={{ width: '70px', height: '70px', fontSize: '32px' }}>
@@ -70,9 +54,6 @@ const SignUp = () => {
                               </div>
                            ) : (
                               <>
-                                 <h2 className="mb-2 text-center">Sign Up</h2>
-                                 <p className="text-center text-muted mb-4">Create your account to get started.</p>
-
                                  {error?.response?.data?.message && (
                                     <Alert variant="danger" className="mb-3">
                                        {error.response.data.message}
@@ -208,13 +189,7 @@ const SignUp = () => {
                                  </Form>
                               </>
                            )}
-                        </Card.Body>
-                     </Card>
-                  </Col>
-               </Row>
-            </Col>
-         </Row>
-      </section>
+      </AuthLayoutShell>
    );
 };
 

@@ -7,6 +7,7 @@ import PaymentStatusBadge from '../components/PaymentStatusBadge';
 import CancelPaymentModal from '../components/modals/CancelPaymentModal';
 import ApplyAdvanceModal from '../components/modals/ApplyAdvanceModal';
 import EditPaymentMetadataModal from '../components/modals/EditPaymentMetadataModal';
+import { usePermission } from '../../../hooks/usePermission';
 import {
     FaArrowLeft,
     FaFileDownload,
@@ -26,6 +27,10 @@ import { toast } from 'react-toastify';
 const PaymentReceiptDetail = () => {
     const { id } = useParams();
     const navigate = useNavigate();
+    const { can } = usePermission();
+    const canCreate = can('payments', 'create');
+    const canUpdate = can('payments', 'update');
+    const canPrint = can('payments', 'print');
 
     const [cancelModalOpen, setCancelModalOpen] = useState(false);
     const [showApplyAdvanceModal, setShowApplyAdvanceModal] = useState(false);
@@ -125,7 +130,7 @@ const PaymentReceiptDetail = () => {
                         </div>
 
                         <div className="d-flex align-items-center gap-2">
-                            {!isCancelled && unallocatedAmount > 0 && (
+                            {!isCancelled && unallocatedAmount > 0 && (canCreate || canUpdate) && (
                                 <Button
                                     variant="success"
                                     size="sm"
@@ -138,28 +143,30 @@ const PaymentReceiptDetail = () => {
                                 </Button>
                             )}
 
-                            <Button
-                                variant="outline-primary"
-                                size="sm"
-                                disabled={isDownloading}
-                                onClick={handleDownload}
-                                className="d-flex align-items-center shadow-sm"
-                                style={{ fontSize: '0.84rem', fontWeight: 500 }}
-                            >
-                                {isDownloading ? (
-                                    <>
-                                        <Spinner as="span" animation="border" size="sm" className="me-1.5" style={{ width: '0.75rem', height: '0.75rem' }} />
-                                        <span>Downloading PDF...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <FaFileDownload size={12} style={{ marginRight: '0.45rem' }} />
-                                        <span>Download PDF Voucher</span>
-                                    </>
-                                )}
-                            </Button>
+                            {canPrint && (
+                                <Button
+                                    variant="outline-primary"
+                                    size="sm"
+                                    disabled={isDownloading}
+                                    onClick={handleDownload}
+                                    className="d-flex align-items-center shadow-sm"
+                                    style={{ fontSize: '0.84rem', fontWeight: 500 }}
+                                >
+                                    {isDownloading ? (
+                                        <>
+                                            <Spinner as="span" animation="border" size="sm" className="me-1.5" style={{ width: '0.75rem', height: '0.75rem' }} />
+                                            <span>Downloading PDF...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <FaFileDownload size={12} style={{ marginRight: '0.45rem' }} />
+                                            <span>Download PDF Voucher</span>
+                                        </>
+                                    )}
+                                </Button>
+                            )}
 
-                            {!isCancelled && (
+                            {!isCancelled && canUpdate && (
                                 <Button
                                     variant="outline-primary"
                                     size="sm"
@@ -172,7 +179,7 @@ const PaymentReceiptDetail = () => {
                                 </Button>
                             )}
 
-                            {!isCancelled && (
+                            {!isCancelled && canUpdate && (
                                 <Button
                                     variant="outline-danger"
                                     size="sm"

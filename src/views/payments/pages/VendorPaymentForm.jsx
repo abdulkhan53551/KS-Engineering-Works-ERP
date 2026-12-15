@@ -23,6 +23,7 @@ import {
 import VendorBillAllocationGrid from '../components/VendorBillAllocationGrid';
 import PaymentStatusBadge from '../components/PaymentStatusBadge';
 import PartyAutocompleteInput from '../../invoice/components/PartyAutocompleteInput';
+import { selectOnFocusProps } from '../../../utilities/formHelpers';
 import { numberToIndianRupeesWords } from '../../../utilities/numberToWords';
 import useVendorPaymentForm from '../hooks/useVendorPaymentForm';
 
@@ -347,6 +348,7 @@ const VendorPaymentForm = ({ mode = 'create' }) => {
                                                     placeholder="Total Disbursed"
                                                     disabled={isView || isCancelled}
                                                     isInvalid={!!errors.totalAmount}
+                                                    {...selectOnFocusProps}
                                                     {...register('totalAmount')}
                                                     onWheel={(e) => e.target.blur()}
                                                     className="font-monospace fw-bold no-spinners"

@@ -46,6 +46,8 @@ export const useVendorBillForm = ({ mode = 'create' } = {}) => {
         handleSubmit,
         setValue,
         getValues,
+        setError,
+        setFocus,
         control,
         reset,
         formState: { errors }
@@ -218,16 +220,21 @@ export const useVendorBillForm = ({ mode = 'create' } = {}) => {
             notes: formData.notes ? formData.notes.trim() : ''
         };
 
+        const handleBillConflict = (err) => {
+            if (err?.status === 409 || err?.response?.status === 409) {
+                const msg = err?.response?.data?.message || err?.message || 'A bill with this number already exists for this vendor.';
+                setBillNoConflictError(msg);
+                setError('billNo', { type: 'manual', message: msg });
+                setFocus('billNo');
+            }
+        };
+
         if (isEdit) {
             updateBillMutate(
                 { id, data: payload },
                 {
                     onSuccess: () => navigate(`/purchase/vendor-bills/${id}`),
-                    onError: (err) => {
-                        if (err?.response?.status === 409) {
-                            setBillNoConflictError(err?.response?.data?.message || 'A bill with this number already exists for this vendor.');
-                        }
-                    }
+                    onError: handleBillConflict
                 }
             );
         } else {
@@ -240,11 +247,7 @@ export const useVendorBillForm = ({ mode = 'create' } = {}) => {
                         navigate('/purchase/vendor-bills');
                     }
                 },
-                onError: (err) => {
-                    if (err?.response?.status === 409) {
-                        setBillNoConflictError(err?.response?.data?.message || 'A bill with this number already exists for this vendor.');
-                    }
-                }
+                onError: handleBillConflict
             });
         }
     };

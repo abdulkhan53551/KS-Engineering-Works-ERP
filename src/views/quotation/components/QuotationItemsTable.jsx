@@ -238,7 +238,7 @@ const QuotationItemsTable = ({
                             <th style={{ minWidth: '270px' }}>Product / Item & Engineering Drawing</th>
                             <th style={{ width: '95px', minWidth: '95px' }} className="text-center">HSN/SAC</th>
                             <th style={{ width: '85px', minWidth: '80px' }} className="text-center">Qty</th>
-                            <th style={{ width: '85px', minWidth: '80px' }} className="text-center">Unit</th>
+                            <th style={{ width: '85px', minWidth: '80px' }} className="text-center">UQC</th>
                             <th style={{ width: '110px', minWidth: '105px' }} className="text-end">Rate (₹)</th>
                             <th style={{ width: '80px', minWidth: '75px' }} className="text-end">Disc %</th>
                             <th style={{ width: '120px', minWidth: '115px' }} className="text-end">Taxable (₹)</th>

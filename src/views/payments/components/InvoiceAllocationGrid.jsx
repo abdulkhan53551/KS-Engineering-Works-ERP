@@ -2,6 +2,7 @@ import React from 'react';
 import { Card, Table, Button, Badge } from 'react-bootstrap';
 import { FaFileInvoice, FaCheckCircle, FaExclamationTriangle, FaInfoCircle, FaBolt, FaCheckDouble } from 'react-icons/fa';
 import moment from 'moment';
+import { selectOnFocusProps } from '../../../utilities/formHelpers';
 
 /**
  * Invoice Allocation Matrix Component
@@ -227,6 +228,7 @@ const InvoiceAllocationGrid = ({
                                                 onWheel={(e) => e.target.blur()}
                                                 placeholder="0.00"
                                                 className={`form-control table-ctrl font-monospace text-end ${row.isOverSettled ? 'is-invalid-field' : ''}`}
+                                                {...selectOnFocusProps}
                                             />
                                         </div>
                                     </td>
@@ -245,6 +247,7 @@ const InvoiceAllocationGrid = ({
                                                 onWheel={(e) => e.target.blur()}
                                                 placeholder="0.00"
                                                 className="form-control table-ctrl font-monospace text-end"
+                                                {...selectOnFocusProps}
                                             />
                                         </div>
                                     </td>
@@ -263,6 +266,7 @@ const InvoiceAllocationGrid = ({
                                                 onWheel={(e) => e.target.blur()}
                                                 placeholder="0.00"
                                                 className="form-control table-ctrl font-monospace text-end"
+                                                {...selectOnFocusProps}
                                             />
                                         </div>
                                     </td>
