@@ -63,3 +63,13 @@ export const createPaymentValidationSchema = Joi.object({
     }),
     allocations: Joi.array().items(paymentAllocationRowSchema).default([]).optional()
 }).unknown(true);
+
+/**
+ * Quick Payment Modal Schema (allows walk-in / unregistered customers with null/empty partyId)
+ */
+export const quickPaymentValidationSchema = createPaymentValidationSchema.fork(
+    ["partyId"],
+    () => Joi.number().integer().positive().empty("").allow(null).optional().messages({
+        "number.base": "Please select a valid customer."
+    })
+);

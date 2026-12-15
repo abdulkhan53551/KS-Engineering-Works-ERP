@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Modal, Button, Form, Row, Col, Alert, Spinner, Badge } from 'react-bootstrap';
 import { useForm } from 'react-hook-form';
 import { joiResolver } from '@hookform/resolvers/joi';
-import { createPaymentValidationSchema } from '../../../../validation/payment.validation';
+import { quickPaymentValidationSchema } from '../../../../validation/payment.validation';
 import { useCreatePayment, useNextReceiptNumber } from '../../hooks/usePaymentApi';
 import { usePaymentMode } from '../../../dashboard/hooks/api.hooks';
 import { useInvoiceById } from '../../../invoice/hooks/useApi';
@@ -64,7 +64,7 @@ const QuickPaymentModal = ({ show, onHide, invoice }) => {
         clearErrors,
         formState: { errors }
     } = useForm({
-        resolver: joiResolver(createPaymentValidationSchema),
+        resolver: joiResolver(quickPaymentValidationSchema),
         mode: 'onSubmit',
         reValidateMode: 'onChange',
         defaultValues: {
@@ -791,7 +791,7 @@ const QuickPaymentModal = ({ show, onHide, invoice }) => {
                             variant="primary"
                             size="sm"
                             type="submit"
-                            disabled={isPending || isDeductionOverSettled || (totalCashInput <= 0 && totalSettled <= 0) || !resolvedPartyId}
+                            disabled={isPending || isDeductionOverSettled || (totalCashInput <= 0 && totalSettled <= 0) || isUnlinkedOverPay}
                             className="btn-modal-submit"
                         >
                             {isPending ? (
