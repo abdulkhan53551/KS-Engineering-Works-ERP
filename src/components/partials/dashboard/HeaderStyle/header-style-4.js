@@ -3,6 +3,7 @@ import {Link} from 'react-router-dom'
 import {Navbar,Container,Nav,NavDropdown} from 'react-bootstrap'
 // logo
 import Logo from '../../components/logo'
+import { APP_NAME } from '../../../../config/branding'
 
 const HeaderStyle4 = () => {
     return (
@@ -11,7 +12,7 @@ const HeaderStyle4 = () => {
                 <Container fluid>
                     <Link to="/dashboard" className="navbar-brand d-flex align-items-center">
                         <Logo color={true} />
-                        <h4 className="logo-title text-light ms-3 mb-0">Hope UI</h4>
+                        <h4 className="logo-title text-light ms-3 mb-0">{APP_NAME}</h4>
                     </Link>
                     <Navbar.Toggle className="p-0 border-0"  aria-controls="navbarSideCollapse" aria-label="Toggle navigation" >
                         <span className="navbar-toggler-icon">

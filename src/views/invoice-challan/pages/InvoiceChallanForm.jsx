@@ -1,18 +1,18 @@
-import React, { useMemo } from 'react';
+import React, { useEffect } from 'react';
 import { Row, Col, Form, Card, Button, Table } from 'react-bootstrap';
 import { useParams, useNavigate } from 'react-router-dom';
 import Flatpickr from "react-flatpickr";
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { joiResolver } from '@hookform/resolvers/joi';
-import { useQueryClient } from '@tanstack/react-query';
-import { useGetInvoiceChallanById } from '../hooks/useApi';
+import { useGetInvoiceChallanById, useNextChallanNumber } from '../hooks/useApi';
+import { useActiveFirmSettings, useHydrateModuleDefaults } from '../../settings/hooks/useSettings';
 import useHandleSubmit from '../hooks/useHandleSubmit';
 import useFormInit from '../hooks/useFormInit';
 import useChallanPartySync from '../hooks/useChallanPartySync';
 import useChallanItems from '../hooks/useChallanItems';
-import { getPreviewNextChallanNumber } from '../utils/challanNumbering';
 import { createInvoiceChallanValidationSchema, updateInvoiceChallanValidationSchema } from '../../../validation/invoiceChallan.validation';
 import SubmitButton from '../../../components/SubmitButton';
+import { selectOnFocusProps } from '../../../utilities/formHelpers';
 import { 
    FaRegCalendarAlt, 
    FaTruck, 
@@ -89,13 +89,10 @@ const defaultFormValue = {
 const InvoiceChallan = ({ mode }) => {
    const { id: challanId } = useParams();
    const navigate = useNavigate();
-   const queryClient = useQueryClient();
    const isEditMode = Boolean(mode === 'edit');
 
-   // Calculate preview challan number synchronously from React Query cache for instant 0-lag initial state
-   const initialPreviewChallanNo = useMemo(() => {
-      return !isEditMode ? getPreviewNextChallanNumber(queryClient) : '';
-   }, [isEditMode, queryClient]);
+   const { data: nextChallanNumber = '' } = useNextChallanNumber(!isEditMode);
+   const { firmSettings } = useActiveFirmSettings();
 
    const {
       register, handleSubmit, setValue, getValues, reset, control, formState: { errors }
@@ -105,8 +102,23 @@ const InvoiceChallan = ({ mode }) => {
       reValidateMode: "onChange",
       defaultValues: {
          invoiceId: null,
-         ...defaultFormValue,
-         challanNo: initialPreviewChallanNo
+         ...defaultFormValue
+      }
+   });
+
+   useEffect(() => {
+      if (!isEditMode && nextChallanNumber) {
+         setValue('challanNo', nextChallanNumber);
+      }
+   }, [isEditMode, nextChallanNumber, setValue]);
+
+   useHydrateModuleDefaults({
+      enabled: !isEditMode,
+      defaults: firmSettings?.defaults?.challan,
+      onApply: (cDefs) => {
+         if (cDefs.termsAndConditions && !getValues('notes')) {
+            setValue('notes', cDefs.termsAndConditions, { shouldDirty: false });
+         }
       }
    });
 
@@ -536,7 +548,7 @@ const InvoiceChallan = ({ mode }) => {
                                           <th style={{ width: '110px', minWidth: '95px' }} className="py-2 text-end pe-2">
                                              Qty <span className="text-danger">*</span>
                                           </th>
-                                          <th style={{ width: '130px', minWidth: '110px' }} className="py-2 text-center">Unit</th>
+                                          <th style={{ width: '130px', minWidth: '110px' }} className="py-2 text-center">UQC</th>
                                           <th style={{ width: '135px', minWidth: '120px' }} className="py-2 text-end pe-2">Approx Rate (₹)</th>
                                           <th style={{ width: '135px', minWidth: '125px' }} className="py-2 text-end pe-2">
                                              Approx Total (₹) <span className="th-badge-auto">Auto</span>
@@ -578,6 +590,7 @@ const InvoiceChallan = ({ mode }) => {
                                                    size="sm"
                                                    className="text-center font-monospace"
                                                    placeholder="e.g. 7308"
+                                                   {...selectOnFocusProps}
                                                    {...register(`items.${idx}.hsnSacCode`)}
                                                 />
                                              </td>
@@ -589,6 +602,7 @@ const InvoiceChallan = ({ mode }) => {
                                                    size="sm"
                                                    className="text-end font-monospace fw-bold"
                                                    isInvalid={!!errors.items?.[idx]?.qty}
+                                                   {...selectOnFocusProps}
                                                    {...register(`items.${idx}.qty`, {
                                                       onChange: () => handleQtyOrRateChange(idx)
                                                    })}
@@ -615,6 +629,7 @@ const InvoiceChallan = ({ mode }) => {
                                                    size="sm"
                                                    className="text-end font-monospace"
                                                    placeholder="0.00"
+                                                   {...selectOnFocusProps}
                                                    {...register(`items.${idx}.rate`, {
                                                       onChange: () => handleQtyOrRateChange(idx)
                                                    })}

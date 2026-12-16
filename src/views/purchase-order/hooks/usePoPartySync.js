@@ -60,12 +60,23 @@ export const usePoPartySync = ({
                             const def = branches.find(b => b.isDefault || b.isHeadOffice) || branches[0];
                             setSelectedBillingBranchId(def.id);
 
+                            const matchedBranch = initialPartyBranchId
+                                ? branches.find(b => Number(b.id) === Number(initialPartyBranchId))
+                                : def;
                             if (initialPartyBranchId) {
                                 setSelectedDeliveryBranchId(Number(initialPartyBranchId));
                             } else {
                                 setSelectedDeliveryBranchId(def.id);
                                 setValue('partyBranchId', def.id, { shouldDirty: false });
                             }
+                            if (!getValues('customerGstin')) {
+                                const fallbackGstin = (matchedBranch?.gstin || details.gstin || '').trim().toUpperCase();
+                                if (fallbackGstin) {
+                                    setValue('customerGstin', fallbackGstin, { shouldDirty: false });
+                                }
+                            }
+                        } else if (!getValues('customerGstin') && details.gstin) {
+                            setValue('customerGstin', String(details.gstin).trim().toUpperCase(), { shouldDirty: false });
                         }
                     }
                 })
@@ -76,7 +87,7 @@ export const usePoPartySync = ({
                     setIsLoadingBranches(false);
                 });
         }
-    }, [isEditMode, initialPartyId, initialPartyBranchId, setValue]);
+    }, [isEditMode, initialPartyId, initialPartyBranchId, setValue, getValues]);
 
     // 2. Select a branch and update billing address
     const handleSelectBillingBranch = useCallback((branchId) => {
@@ -90,8 +101,10 @@ export const usePoPartySync = ({
             if (formatted) {
                 setValue('billingAddress', formatted, { shouldDirty: true, shouldValidate: true });
             }
+            const resolvedGstin = (targetBranch.gstin || selectedParty?.gstin || '').trim().toUpperCase();
+            setValue('customerGstin', resolvedGstin, { shouldDirty: true, shouldValidate: true });
         }
-    }, [partyBranches, setValue]);
+    }, [partyBranches, selectedParty, setValue]);
 
     // 3. Select a branch and update delivery address
     const handleSelectDeliveryBranch = useCallback((branchId) => {
@@ -105,6 +118,10 @@ export const usePoPartySync = ({
             const formatted = formatBranchAddress(targetBranch);
             if (formatted) {
                 setValue('deliveryAddress', formatted, { shouldDirty: true, shouldValidate: true });
+            }
+            const resolvedGstin = (targetBranch.gstin || '').trim().toUpperCase();
+            if (resolvedGstin) {
+                setValue('customerGstin', resolvedGstin, { shouldDirty: true, shouldValidate: true });
             }
         }
     }, [partyBranches, setValue]);
@@ -127,7 +144,7 @@ export const usePoPartySync = ({
             setValue('billingAddress', billingAddr, { shouldDirty: true });
         }
 
-        const applyBranches = (branchesList) => {
+        const applyBranches = (branchesList, partyObj = party) => {
             const branches = Array.isArray(branchesList) ? branchesList : [];
             setPartyBranches(branches);
 
@@ -136,6 +153,9 @@ export const usePoPartySync = ({
                 setSelectedBillingBranchId(defaultBranch.id);
                 setSelectedDeliveryBranchId(defaultBranch.id);
                 setValue('partyBranchId', defaultBranch.id, { shouldDirty: true, shouldValidate: true });
+
+                const resolvedGstin = (defaultBranch?.gstin || partyObj?.gstin || '').trim().toUpperCase();
+                setValue('customerGstin', resolvedGstin, { shouldDirty: true, shouldValidate: true });
 
                 const formatted = formatBranchAddress(defaultBranch);
                 if (formatted) {
@@ -147,7 +167,10 @@ export const usePoPartySync = ({
                 setSelectedDeliveryBranchId(null);
                 setValue('partyBranchId', null, { shouldDirty: true });
 
-                const fallbackAddr = party.address || party.billingAddress?.address || '';
+                const resolvedGstin = (partyObj?.gstin || '').trim().toUpperCase();
+                setValue('customerGstin', resolvedGstin, { shouldDirty: true, shouldValidate: true });
+
+                const fallbackAddr = partyObj?.address || partyObj?.billingAddress?.address || '';
                 if (fallbackAddr) {
                     setValue('billingAddress', fallbackAddr, { shouldDirty: true });
                     setValue('deliveryAddress', fallbackAddr, { shouldDirty: true, shouldValidate: true });
@@ -157,17 +180,17 @@ export const usePoPartySync = ({
 
         if (Array.isArray(party.branches) && party.branches.length > 0) {
             setSelectedParty(party);
-            applyBranches(party.branches);
+            applyBranches(party.branches, party);
         } else if (pId) {
             setIsLoadingBranches(true);
             try {
                 const res = await getPartyDetailsById(pId);
                 const fullDetails = res?.data ?? res ?? party;
                 setSelectedParty(fullDetails);
-                applyBranches(fullDetails.branches || []);
+                applyBranches(fullDetails.branches || [], fullDetails);
             } catch (err) {
                 console.error('Failed to load party details:', err);
-                applyBranches([]);
+                applyBranches([], party);
             } finally {
                 setIsLoadingBranches(false);
             }
@@ -176,6 +199,7 @@ export const usePoPartySync = ({
             setSelectedBillingBranchId(null);
             setSelectedDeliveryBranchId(null);
             setValue('partyBranchId', null, { shouldDirty: true });
+            setValue('customerGstin', (party.gstin || '').trim().toUpperCase(), { shouldDirty: true, shouldValidate: true });
         }
     }, [setValue, getValues]);
 
@@ -188,6 +212,7 @@ export const usePoPartySync = ({
         setValue('partyId', null, { shouldDirty: true, shouldValidate: true });
         setValue('partyBranchId', null, { shouldDirty: true });
         setValue('customerName', '', { shouldDirty: true, shouldValidate: true });
+        setValue('customerGstin', '', { shouldDirty: true, shouldValidate: true });
         setValue('billingAddress', '', { shouldDirty: true });
         setValue('deliveryAddress', '', { shouldDirty: true });
     }, [setValue]);

@@ -2,6 +2,7 @@ import React from 'react';
 import { Card, Table, Button, Badge, Form } from 'react-bootstrap';
 import { FaFileInvoiceDollar, FaCheckCircle, FaExclamationTriangle, FaInfoCircle, FaBolt, FaCheckDouble } from 'react-icons/fa';
 import moment from 'moment';
+import { selectOnFocusProps } from '../../../utilities/formHelpers';
 
 /**
  * Vendor Bill Allocation Grid Component
@@ -263,6 +264,7 @@ const VendorBillAllocationGrid = ({
                                             onWheel={(e) => e.target.blur()}
                                             className="font-monospace text-end py-1 no-spinners"
                                             style={{ fontSize: '0.82rem', borderRadius: '5px', borderColor: '#cbd5e1' }}
+                                            {...selectOnFocusProps}
                                         />
                                     </td>
 
@@ -280,6 +282,7 @@ const VendorBillAllocationGrid = ({
                                             onWheel={(e) => e.target.blur()}
                                             className="font-monospace text-end py-1 no-spinners"
                                             style={{ fontSize: '0.82rem', borderRadius: '5px', borderColor: '#cbd5e1' }}
+                                            {...selectOnFocusProps}
                                         />
                                     </td>
 
@@ -297,6 +300,7 @@ const VendorBillAllocationGrid = ({
                                             onWheel={(e) => e.target.blur()}
                                             className="font-monospace text-end py-1 no-spinners"
                                             style={{ fontSize: '0.82rem', borderRadius: '5px', borderColor: '#cbd5e1' }}
+                                            {...selectOnFocusProps}
                                         />
                                         {writeOff > 0 && (
                                             <Form.Control

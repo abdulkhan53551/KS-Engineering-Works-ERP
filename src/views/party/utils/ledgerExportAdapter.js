@@ -46,12 +46,21 @@ export const formatPartyLedgerToExportSchema = (ledgerData, activeFirm = {}) => 
   // Firm details resolved from Backend response first, then Redux session (No hardcoded fallbacks)
   const firmSource = ledgerData?.firm || activeFirm || {};
   const firmName = firmSource.name || firmSource.firmName || firmSource.firm_name || firmSource.legalName || firmSource.tradeName || '';
+  const firmTradeName = firmSource.tradeName || firmSource.trade_name || '';
   const firmGstin = firmSource.gstin || '';
   const firmAddress = firmSource.address || firmSource.billingAddress || '';
   const firmPhone = firmSource.phone || firmSource.mobile || firmSource.phone_number || '';
   const firmEmail = firmSource.email || '';
   const firmPan = firmSource.panNumber || firmSource.pan_number || firmSource.pan || '';
-  const firmLogo = firmSource.logoUrl || firmSource.logo_url || firmSource.logo || null;
+  const rawFirmLogo =
+    firmSource.logoUrl ||
+    firmSource.logo_url ||
+    firmSource.logo ||
+    activeFirm?.logoUrl ||
+    activeFirm?.logo_url ||
+    activeFirm?.logo ||
+    '';
+  const firmLogo = typeof rawFirmLogo === 'string' && rawFirmLogo.trim() ? rawFirmLogo.trim() : null;
 
   // Metadata for report header
   const metadata = [
@@ -139,6 +148,7 @@ export const formatPartyLedgerToExportSchema = (ledgerData, activeFirm = {}) => 
       isSettled: tx.isSettled,
       isOverdue: tx.isOverdue,
       overdueDays: tx.overdueDays,
+      daysUntilDue: tx.daysUntilDue,
     });
   });
 
@@ -210,6 +220,7 @@ export const formatPartyLedgerToExportSchema = (ledgerData, activeFirm = {}) => 
     kpiGrid,
     company: {
       name: firmName,
+      tradeName: firmTradeName,
       address: firmAddress,
       gstin: firmGstin,
       pan: firmPan,

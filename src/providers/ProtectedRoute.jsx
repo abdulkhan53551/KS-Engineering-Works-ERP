@@ -23,7 +23,7 @@ export default function ProtectedRoute({ allowedRoles, module: moduleName, actio
                     <span className="visually-hidden">Loading session...</span>
                 </div>
                 <div className="text-secondary fw-semibold small" style={{ letterSpacing: "0.04em" }}>
-                    Initializing KS Engineering Works...
+                    Initializing KS ERP...
                 </div>
             </div>
         );
@@ -53,7 +53,9 @@ export default function ProtectedRoute({ allowedRoles, module: moduleName, actio
 
         // 2. Granular Module + Action permission check if specified
         if (moduleName) {
-            if (!can(moduleName, action)) {
+            const requiredActions = Array.isArray(action) ? action : [action];
+            const hasRequiredAction = requiredActions.some((act) => can(moduleName, act));
+            if (!hasRequiredAction) {
                 return <Navigate to="/unauthorized" replace />;
             }
         }

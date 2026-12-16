@@ -39,19 +39,6 @@ export const createFirmValidationSchema = Joi.object({
     cinNumber: Joi.string().pattern(/^([A-Z]{1}[0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6})$/).allow(null, ''),
     tanNumber: Joi.string().pattern(/^[A-Z]{4}[0-9]{5}[A-Z]{1}$/).allow(null, ''),
 
-    invoicePrefix: Joi.string().max(10).default('INV'),
-    invoiceStartNumber: Joi.string()
-        .pattern(/^\d+$/)
-        .min(1)
-        .max(6)
-        .required()
-        .messages({
-            "string.empty": "Invoice start number is required.",
-            "string.pattern.base": "Invoice start number must contain only digits.",
-            "string.min": "Invoice start number cannot be empty.",
-        }),
-    notesFooter: Joi.string().allow(null, ''),
-
     // Address details
     email: Joi.string().email({ tlds: { allow: false } }).allow(null, ''),
     phoneNumber: Joi.string().pattern(/^[6-9]\d{9}$/).required().messages({
