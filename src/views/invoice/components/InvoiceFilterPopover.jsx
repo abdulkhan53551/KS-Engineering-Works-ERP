@@ -78,7 +78,22 @@ const InvoiceFilterPopover = ({
     useEffect(() => {
         if (!isOpen) return;
 
+        const isFlatpickrEvent = (e) => {
+            if (e.target instanceof Element && e.target.closest('.flatpickr-calendar')) {
+                return true;
+            }
+            if (typeof e.composedPath === 'function') {
+                return e.composedPath().some(
+                    (node) => node instanceof Element && node.classList?.contains('flatpickr-calendar')
+                );
+            }
+            return false;
+        };
+
         const handleOutsideClick = (e) => {
+            if (isFlatpickrEvent(e)) {
+                return;
+            }
             if (
                 popoverRef.current &&
                 !popoverRef.current.contains(e.target) &&
@@ -91,6 +106,9 @@ const InvoiceFilterPopover = ({
 
         const handleKeyDown = (e) => {
             if (e.key === 'Escape') {
+                if (e.defaultPrevented || document.querySelector('.flatpickr-calendar.open')) {
+                    return;
+                }
                 onClose();
             }
         };
