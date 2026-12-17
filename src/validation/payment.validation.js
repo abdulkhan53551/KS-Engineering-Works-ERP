@@ -18,7 +18,7 @@ export const paymentAllocationRowSchema = Joi.object({
         "number.min": "Write-off discount cannot be negative."
     }),
     writeOffReason: Joi.when("writeOffAmount", {
-        is: Joi.number().greater(0),
+        is: Joi.number().greater(0).required(),
         then: Joi.string().trim().min(3).max(255).required().messages({
             "string.empty": "Reason is required when write-off discount is applied.",
             "any.required": "Reason is required when write-off discount is applied."
@@ -54,7 +54,7 @@ export const createPaymentValidationSchema = Joi.object({
     notes: Joi.string().trim().max(1000).allow("", null).optional(),
     writeOffAmount: Joi.number().min(0).precision(2).allow("", null).optional(),
     writeOffReason: Joi.when("writeOffAmount", {
-        is: Joi.number().greater(0),
+        is: Joi.number().greater(0).required(),
         then: Joi.string().trim().min(3).max(255).required().messages({
             "string.empty": "Reason is required when write-off discount is applied.",
             "any.required": "Reason is required when write-off discount is applied."
