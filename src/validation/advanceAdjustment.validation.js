@@ -18,7 +18,7 @@ export const advanceAllocationRowSchema = Joi.object({
         "number.min": "Write-off amount cannot be negative."
     }),
     writeOffReason: Joi.when("writeOffAmount", {
-        is: Joi.number().greater(0),
+        is: Joi.number().greater(0).required(),
         then: Joi.string().trim().min(3).max(255).required().messages({
             "string.empty": "Reason is required when write-off discount is applied.",
             "any.required": "Reason is required when write-off discount is applied."
