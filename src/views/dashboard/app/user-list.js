@@ -58,6 +58,7 @@ import BulkActionBar from '../../../components/trash/BulkActionBar';
 import PaginationBar from '../../../components/PaginationBar';
 import useListManager from '../../../hooks/useListManager';
 import useDebounce from '../../../hooks/useDebounce';
+import usePermission from '../../../hooks/usePermission';
 import {
     useUsers,
     useUsersPagination,
@@ -94,6 +95,12 @@ const ROLE_HIERARCHY_FALLBACK = {
 };
 
 const UserList = () => {
+    // Permission hooks
+    const { can } = usePermission();
+    const canUpdateUsers = can('users', 'update');
+    const canDeleteUsers = can('users', 'delete');
+    const canApproveUsers = can('users', 'approve');
+
     // Current logged-in user from Redux
     const currentUser = useSelector((state) => state.authReducer?.user);
     const currentUserId = currentUser?.id;
@@ -253,6 +260,7 @@ const UserList = () => {
     const canManageUser = useCallback((targetUser) => {
         if (!targetUser) return false;
         if (targetUser.id === currentUserId) return false;
+        if (targetUser.isSystemOwner) return false;
         if (isCallerSuperAdmin) return true;
 
         const targetIsSuperAdmin = Boolean(
@@ -654,11 +662,15 @@ const UserList = () => {
                     <Tooltip>
                         {isSelf
                             ? 'You cannot deactivate your own account'
-                            : !canManage
-                                ? 'Requires higher administrator rank to toggle status'
-                                : u.isActive
-                                    ? 'Click to deactivate account'
-                                    : 'Click to activate account'}
+                            : (u.isSystemOwner)
+                                ? 'Primary System Owner account is protected'
+                                : !canUpdateUsers
+                                    ? 'You do not have permission to update user status'
+                                    : !canManage
+                                        ? 'Requires higher administrator rank to toggle status'
+                                        : u.isActive
+                                            ? 'Click to deactivate account'
+                                            : 'Click to activate account'}
                     </Tooltip>
                 }
             >
@@ -668,7 +680,7 @@ const UserList = () => {
                         id={`user-status-${u.id}`}
                         checked={Boolean(u.isActive)}
                         onChange={() => handleToggleStatus(u)}
-                        disabled={isSelf || !canManage || isTogglingStatus}
+                        disabled={isSelf || !canManage || !canUpdateUsers || isTogglingStatus}
                         label={
                             <span className={`ul-active-label ${u.isActive ? 'ul-active-label--on' : 'ul-active-label--off'}`}>
                                 {u.isActive ? 'Active' : 'Inactive'}
@@ -838,29 +850,31 @@ const UserList = () => {
                     </p>
                 </div>
                 <div className="ul-header-actions">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            if (tabIsTrash) setTabIsTrash(false);
-                            setStatusFilter(statusFilter === 'PENDING' ? '' : 'PENDING');
-                            setPageState(1);
-                        }}
-                        className={`btn btn-sm ul-header-btn ${statusFilter === 'PENDING' ? 'active' : ''}`}
-                        style={
-                            statusFilter === 'PENDING'
-                                ? { borderColor: '#d97706', background: '#fef3c7', color: '#92400e', fontWeight: 600 }
-                                : { borderColor: '#f59e0b', color: '#b45309', background: '#fffbeb' }
-                        }
-                        title={statusFilter === 'PENDING' ? 'Showing Pending Registrations (click to view all)' : 'Filter by Pending Registration Approvals'}
-                    >
-                        <UserCheck2 size={14} />
-                        <span>{statusFilter === 'PENDING' ? 'Showing Pending' : 'Pending Approvals'}</span>
-                        {pendingCount > 0 && (
-                            <Badge bg={statusFilter === 'PENDING' ? 'dark' : 'warning'} text={statusFilter === 'PENDING' ? 'white' : 'dark'} pill style={{ fontSize: '0.65rem' }}>
-                                {pendingCount}
-                            </Badge>
-                        )}
-                    </button>
+                    {canApproveUsers && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (tabIsTrash) setTabIsTrash(false);
+                                setStatusFilter(statusFilter === 'PENDING' ? '' : 'PENDING');
+                                setPageState(1);
+                            }}
+                            className={`btn btn-sm ul-header-btn ${statusFilter === 'PENDING' ? 'active' : ''}`}
+                            style={
+                                statusFilter === 'PENDING'
+                                    ? { borderColor: '#d97706', background: '#fef3c7', color: '#92400e', fontWeight: 600 }
+                                    : { borderColor: '#f59e0b', color: '#b45309', background: '#fffbeb' }
+                            }
+                            title={statusFilter === 'PENDING' ? 'Showing Pending Registrations (click to view all)' : 'Filter by Pending Registration Approvals'}
+                        >
+                            <UserCheck2 size={14} />
+                            <span>{statusFilter === 'PENDING' ? 'Showing Pending' : 'Pending Approvals'}</span>
+                            {pendingCount > 0 && (
+                                <Badge bg={statusFilter === 'PENDING' ? 'dark' : 'warning'} text={statusFilter === 'PENDING' ? 'white' : 'dark'} pill style={{ fontSize: '0.65rem' }}>
+                                    {pendingCount}
+                                </Badge>
+                            )}
+                        </button>
+                    )}
                     <button
                         type="button"
                         onClick={handleRefresh}
@@ -919,14 +933,16 @@ const UserList = () => {
                     <Row className="g-2 align-items-center">
                         {/* Tab Filter: Active vs Recycle Bin */}
                         <Col xs={12} lg={4} className="d-flex align-items-center">
-                            <TrashTabFilter
-                                isTrash={tabIsTrash}
-                                onTabChange={handleTabChange}
-                                activeCount={activeCount}
-                                trashCount={trashCount}
-                                activeLabel="Active Users"
-                                trashLabel="Recycle Bin"
-                            />
+                            {canDeleteUsers && (
+                                <TrashTabFilter
+                                    isTrash={tabIsTrash}
+                                    onTabChange={handleTabChange}
+                                    activeCount={activeCount}
+                                    trashCount={trashCount}
+                                    activeLabel="Active Users"
+                                    trashLabel="Recycle Bin"
+                                />
+                            )}
                         </Col>
 
                         {/* Search & Select Filters */}
@@ -1041,15 +1057,17 @@ const UserList = () => {
                     )}
 
                     {/* Bulk Action Bar */}
-                    <BulkActionBar
-                        selectedCount={selectedCount}
-                        isTrash={tabIsTrash}
-                        onBulkDelete={handleBulkDelete}
-                        onBulkRestore={handleBulkRestore}
-                        onBulkPermanentDelete={handleBulkPermanentDelete}
-                        onClearSelection={handleDeselectAll}
-                        isLoading={isBulkDeleting || isBulkRestoring}
-                    />
+                    {canDeleteUsers && (
+                        <BulkActionBar
+                            selectedCount={selectedCount}
+                            isTrash={tabIsTrash}
+                            onBulkDelete={handleBulkDelete}
+                            onBulkRestore={handleBulkRestore}
+                            onBulkPermanentDelete={handleBulkPermanentDelete}
+                            onClearSelection={handleDeselectAll}
+                            isLoading={isBulkDeleting || isBulkRestoring}
+                        />
+                    )}
                 </Card.Body>
             </Card>
 
@@ -1167,8 +1185,10 @@ const UserList = () => {
                                                             <Tooltip>
                                                                 {isSelf
                                                                     ? 'Security Policy: Cannot perform bulk actions on your own account'
-                                                                    : !canManage
-                                                                        ? 'Requires higher administrator rank to select this user'
+                                                                    : (u.isSystemOwner)
+                                                                        ? 'Primary System Owner account is protected'
+                                                                        : !canManage
+                                                                            ? 'Requires higher administrator rank to select this user'
                                                                         : isChecked
                                                                             ? 'Click to deselect user'
                                                                             : 'Click to select user'}
@@ -1201,6 +1221,9 @@ const UserList = () => {
                                                         <div style={{ minWidth: 0 }}>
                                                             <div className="ul-user-name text-truncate" style={{ maxWidth: '170px' }}>
                                                                 {getFullName(u)}
+                                                                {(u.isSystemOwner) && (
+                                                                    <span className="badge rounded-pill ms-1.5" style={{ fontSize: '0.58rem', background: '#fef3c7', color: '#92400e', fontWeight: 600, verticalAlign: 'middle' }}>Owner</span>
+                                                                )}
                                                                 {isSelf && (
                                                                     <span className="badge rounded-pill ms-1.5" style={{ fontSize: '0.58rem', background: '#eef2ff', color: '#3a57e8', fontWeight: 600, verticalAlign: 'middle' }}>You</span>
                                                                 )}
@@ -1354,7 +1377,7 @@ const UserList = () => {
                                                     {!tabIsTrash ? (
                                                         <div className="ul-actions">
                                                             {/* Re-Approve button if REJECTED */}
-                                                            {u.approvalStatus === 'REJECTED' && (
+                                                            {canApproveUsers && u.approvalStatus === 'REJECTED' && (
                                                                 <OverlayTrigger
                                                                     placement="top"
                                                                     overlay={<Tooltip>Re-Approve User Account & Assign Role</Tooltip>}
@@ -1375,7 +1398,7 @@ const UserList = () => {
                                                             )}
 
                                                             {/* Approve button if PENDING */}
-                                                            {u.approvalStatus === 'PENDING' && (
+                                                            {canApproveUsers && u.approvalStatus === 'PENDING' && (
                                                                 <OverlayTrigger
                                                                     placement="top"
                                                                     overlay={<Tooltip>Approve Registration & Assign Role</Tooltip>}
@@ -1396,10 +1419,10 @@ const UserList = () => {
                                                             )}
 
                                                             {/* Revoke/Reject button if APPROVED */}
-                                                            {u.approvalStatus === 'APPROVED' && !isSelf && (
+                                                            {canApproveUsers && u.approvalStatus === 'APPROVED' && !isSelf && (
                                                                 <OverlayTrigger
                                                                     placement="top"
-                                                                    overlay={<Tooltip>{!canManage ? 'Requires higher administrator rank' : 'Reject / Revoke Account Access'}</Tooltip>}
+                                                                    overlay={<Tooltip>{(u.isSystemOwner) ? 'Primary System Owner account is protected' : !canManage ? 'Requires higher administrator rank' : 'Reject / Revoke Account Access'}</Tooltip>}
                                                                 >
                                                                     <span>
                                                                         <Button
@@ -1417,140 +1440,162 @@ const UserList = () => {
                                                             )}
 
                                                             {/* Manage User Access & Roles */}
-                                                            <OverlayTrigger
-                                                                placement="top"
-                                                                overlay={
-                                                                    <Tooltip>
-                                                                        {isSelf
-                                                                            ? 'Security Policy: Cannot modify own role assignments'
-                                                                            : !canManage
-                                                                                ? 'Requires higher administrator rank to manage this user'
-                                                                                : 'Manage User Access & Roles'}
-                                                                    </Tooltip>
-                                                                }
-                                                            >
-                                                                <span>
-                                                                    <Button
-                                                                        variant="outline-primary"
-                                                                        size="sm"
-                                                                        style={{ width: '32px', height: '32px', padding: 0 }}
-                                                                        className="d-inline-flex align-items-center justify-content-center shadow-none"
-                                                                        onClick={() => handleOpenAssignmentsModal(u)}
-                                                                        disabled={isSelf || !canManage}
-                                                                        title="Manage User Access & Roles"
-                                                                    >
-                                                                        <FaUserShield size={13} />
-                                                                    </Button>
-                                                                </span>
-                                                            </OverlayTrigger>
+                                                            {canUpdateUsers && (
+                                                                <OverlayTrigger
+                                                                    placement="top"
+                                                                    overlay={
+                                                                        <Tooltip>
+                                                                            {isSelf
+                                                                                ? 'Security Policy: Cannot modify own role assignments'
+                                                                                : (u.isSystemOwner)
+                                                                                    ? 'Primary System Owner account is protected'
+                                                                                    : !canManage
+                                                                                        ? 'Requires higher administrator rank to manage this user'
+                                                                                        : 'Manage User Access & Roles'}
+                                                                        </Tooltip>
+                                                                    }
+                                                                >
+                                                                    <span>
+                                                                        <Button
+                                                                            variant="outline-primary"
+                                                                            size="sm"
+                                                                            style={{ width: '32px', height: '32px', padding: 0 }}
+                                                                            className="d-inline-flex align-items-center justify-content-center shadow-none"
+                                                                            onClick={() => handleOpenAssignmentsModal(u)}
+                                                                            disabled={isSelf || !canManage}
+                                                                            title="Manage User Access & Roles"
+                                                                        >
+                                                                            <FaUserShield size={13} />
+                                                                        </Button>
+                                                                    </span>
+                                                                </OverlayTrigger>
+                                                            )}
 
                                                             {/* Generate Password Reset Link */}
-                                                            <OverlayTrigger
-                                                                placement="top"
-                                                                overlay={
-                                                                    <Tooltip>
-                                                                        {isSelf
-                                                                            ? 'Use Profile to change your own password'
-                                                                            : !canManage
-                                                                                ? 'Requires higher administrator rank to reset password'
-                                                                                : 'Generate Password Reset Link'}
-                                                                    </Tooltip>
-                                                                }
-                                                            >
-                                                                <span>
-                                                                    <Button
-                                                                        variant="outline-info"
-                                                                        size="sm"
-                                                                        style={{ width: '32px', height: '32px', padding: 0 }}
-                                                                        className="d-inline-flex align-items-center justify-content-center shadow-none"
-                                                                        onClick={() => handleGenerateReset(u)}
-                                                                        disabled={isSelf || !canManage || isGeneratingReset}
-                                                                    >
-                                                                        <FaKey size={13} />
-                                                                    </Button>
-                                                                </span>
-                                                            </OverlayTrigger>
+                                                            {canUpdateUsers && (
+                                                                <OverlayTrigger
+                                                                    placement="top"
+                                                                    overlay={
+                                                                        <Tooltip>
+                                                                            {isSelf
+                                                                                ? 'Use Profile to change your own password'
+                                                                                : (u.isSystemOwner)
+                                                                                    ? 'Primary System Owner account is protected'
+                                                                                    : !canManage
+                                                                                        ? 'Requires higher administrator rank to reset password'
+                                                                                        : 'Generate Password Reset Link'}
+                                                                        </Tooltip>
+                                                                    }
+                                                                >
+                                                                    <span>
+                                                                        <Button
+                                                                            variant="outline-info"
+                                                                            size="sm"
+                                                                            style={{ width: '32px', height: '32px', padding: 0 }}
+                                                                            className="d-inline-flex align-items-center justify-content-center shadow-none"
+                                                                            onClick={() => handleGenerateReset(u)}
+                                                                            disabled={isSelf || !canManage || isGeneratingReset}
+                                                                        >
+                                                                            <FaKey size={13} />
+                                                                        </Button>
+                                                                    </span>
+                                                                </OverlayTrigger>
+                                                            )}
 
                                                             {/* Move to Trash */}
-                                                            <OverlayTrigger
-                                                                placement="top"
-                                                                overlay={
-                                                                    <Tooltip>
-                                                                        {isSelf
-                                                                            ? 'Cannot trash own account'
-                                                                            : !canManage
-                                                                                ? 'Requires higher administrator rank to delete this user'
-                                                                                : 'Move to Recycle Bin'}
-                                                                    </Tooltip>
-                                                                }
-                                                            >
-                                                                <span>
-                                                                    <Button
-                                                                        variant="outline-danger"
-                                                                        size="sm"
-                                                                        style={{ width: '32px', height: '32px', padding: 0 }}
-                                                                        className="d-inline-flex align-items-center justify-content-center shadow-none"
-                                                                        onClick={() => handleSingleDelete(u)}
-                                                                        disabled={isSelf || !canManage || isDeletingUser}
-                                                                    >
-                                                                        <FaTrash size={12} />
-                                                                    </Button>
-                                                                </span>
-                                                            </OverlayTrigger>
+                                                            {canDeleteUsers && (
+                                                                <OverlayTrigger
+                                                                    placement="top"
+                                                                    overlay={
+                                                                        <Tooltip>
+                                                                            {isSelf
+                                                                                ? 'Cannot trash own account'
+                                                                                : (u.isSystemOwner)
+                                                                                    ? 'Primary System Owner account is protected'
+                                                                                    : !canManage
+                                                                                        ? 'Requires higher administrator rank to delete this user'
+                                                                                        : 'Move to Recycle Bin'}
+                                                                        </Tooltip>
+                                                                    }
+                                                                >
+                                                                    <span>
+                                                                        <Button
+                                                                            variant="outline-danger"
+                                                                            size="sm"
+                                                                            style={{ width: '32px', height: '32px', padding: 0 }}
+                                                                            className="d-inline-flex align-items-center justify-content-center shadow-none"
+                                                                            onClick={() => handleSingleDelete(u)}
+                                                                            disabled={isSelf || !canManage || isDeletingUser}
+                                                                        >
+                                                                            <FaTrash size={12} />
+                                                                        </Button>
+                                                                    </span>
+                                                                </OverlayTrigger>
+                                                            )}
                                                         </div>
                                                     ) : (
                                                         <div className="ul-actions">
-                                                            {/* Restore */}
-                                                            <OverlayTrigger
-                                                                placement="top"
-                                                                overlay={
-                                                                    <Tooltip>
-                                                                        {isSelf
-                                                                            ? 'Cannot restore own account'
-                                                                            : !canManage
-                                                                                ? 'Requires higher administrator rank to restore this user'
-                                                                                : 'Restore to Active Directory'}
-                                                                    </Tooltip>
-                                                                }
-                                                            >
-                                                                <span>
-                                                                    <Button
-                                                                        variant="outline-success"
-                                                                        size="sm"
-                                                                        style={{ width: '32px', height: '32px', padding: 0 }}
-                                                                        className="d-inline-flex align-items-center justify-content-center shadow-none"
-                                                                        onClick={() => handleRestore(u)}
-                                                                        disabled={isSelf || !canManage || isRestoringUser}
+                                                            {canDeleteUsers && (
+                                                                <>
+                                                                    {/* Restore */}
+                                                                    <OverlayTrigger
+                                                                        placement="top"
+                                                                        overlay={
+                                                                            <Tooltip>
+                                                                                {isSelf
+                                                                                    ? 'Cannot restore own account'
+                                                                                    : (u.isSystemOwner)
+                                                                                        ? 'Primary System Owner account is protected'
+                                                                                        : !canManage
+                                                                                            ? 'Requires higher administrator rank to restore this user'
+                                                                                            : 'Restore to Active Directory'}
+                                                                            </Tooltip>
+                                                                        }
                                                                     >
-                                                                        <FaUndo size={12} />
-                                                                    </Button>
-                                                                </span>
-                                                            </OverlayTrigger>
+                                                                        <span>
+                                                                            <Button
+                                                                                variant="outline-success"
+                                                                                size="sm"
+                                                                                style={{ width: '32px', height: '32px', padding: 0 }}
+                                                                                className="d-inline-flex align-items-center justify-content-center shadow-none"
+                                                                                onClick={() => handleRestore(u)}
+                                                                                disabled={isSelf || !canManage || isRestoringUser}
+                                                                            >
+                                                                                <FaUndo size={12} />
+                                                                            </Button>
+                                                                        </span>
+                                                                    </OverlayTrigger>
 
-                                                            {/* Delete Permanently */}
-                                                            <OverlayTrigger
-                                                                placement="top"
-                                                                overlay={
-                                                                    <Tooltip>
-                                                                        {!isCallerSuperAdmin
-                                                                            ? 'Permanent deletion requires Super Administrator rank'
-                                                                            : 'Permanently Purge Record'}
-                                                                    </Tooltip>
-                                                                }
-                                                            >
-                                                                <span>
-                                                                    <Button
-                                                                        variant="outline-danger"
-                                                                        size="sm"
-                                                                        style={{ width: '32px', height: '32px', padding: 0 }}
-                                                                        className="d-inline-flex align-items-center justify-content-center shadow-none"
-                                                                        onClick={() => handlePermanentDelete(u)}
-                                                                        disabled={!isCallerSuperAdmin || isDeletingUser}
+                                                                    {/* Delete Permanently */}
+                                                                    <OverlayTrigger
+                                                                        placement="top"
+                                                                        overlay={
+                                                                            <Tooltip>
+                                                                                {!isCallerSuperAdmin
+                                                                                    ? 'Permanent deletion requires Super Administrator rank'
+                                                                                    : (u.isSystemOwner)
+                                                                                        ? 'Primary System Owner account is protected'
+                                                                                        : isSelf
+                                                                                            ? 'Cannot permanently delete own account'
+                                                                                            : 'Permanently Purge Record'}
+                                                                            </Tooltip>
+                                                                        }
                                                                     >
-                                                                        <FaExclamationTriangle size={12} />
-                                                                    </Button>
-                                                                </span>
-                                                            </OverlayTrigger>
+                                                                        <span>
+                                                                            <Button
+                                                                                variant="outline-danger"
+                                                                                size="sm"
+                                                                                style={{ width: '32px', height: '32px', padding: 0 }}
+                                                                                className="d-inline-flex align-items-center justify-content-center shadow-none"
+                                                                                onClick={() => handlePermanentDelete(u)}
+                                                                                disabled={!isCallerSuperAdmin || isSelf || !canManage || isDeletingUser}
+                                                                            >
+                                                                                <FaExclamationTriangle size={12} />
+                                                                            </Button>
+                                                                        </span>
+                                                                    </OverlayTrigger>
+                                                                </>
+                                                            )}
                                                         </div>
                                                     )}
                                                 </td>

@@ -5,56 +5,11 @@ import Index from '../views/dashboard/index'
 import UserProfile from '../views/dashboard/app/user-profile';
 import UserAdd from '../views/dashboard/app/user-add';
 import UserList from '../views/dashboard/app/user-list';
-
-// Customer
-import CustomerAdd from '../views/dashboard/customer/customer-add';
-import CustomerList from '../views/dashboard/customer/customer-list';
-
-// import userProfileEdit from '../views/dashboard/app/user-privacy-setting';
-// widget
-import Widgetbasic from '../views/dashboard/widget/widgetbasic';
-import Widgetcard from '../views/dashboard/widget/widgetcard';
-import Widgetchart from '../views/dashboard/widget/widgetchart';
-// icon
-import Solid from '../views/dashboard/icons/solid';
-import Outline from '../views/dashboard/icons/outline';
-import DualTone from '../views/dashboard/icons/dual-tone';
-// Form
-import FormElement from '../views/dashboard/from/form-element';
-import FormValidation from '../views/dashboard/from/form-validation';
-import FormWizard from '../views/dashboard/from/form-wizard';
-// table
-import BootstrapTable from '../views/dashboard/table/bootstrap-table';
-import TableData from '../views/dashboard/table/table-data';
-
-// map
-import Vector from '../views/dashboard/maps/vector';
-import Google from '../views/dashboard/maps/google';
-
-//extra
-// import PrivacyPolicy from '../views/dashboard/extra/privacy-policy';
-// import TermsofService from '../views/dashboard/extra/terms-of-service';
-
-//TransitionGroup
-// import { TransitionGroup, CSSTransition } from "react-transition-group";
-//Special Pages
-import Billing from '../views/dashboard/special-pages/billing';
-import Kanban from '../views/dashboard/special-pages/kanban';
-import Pricing from '../views/dashboard/special-pages/pricing';
-import Timeline from '../views/dashboard/special-pages/timeline';
-import Calender from '../views/dashboard/special-pages/calender';
-import RtlSupport from '../views/dashboard/special-pages/RtlSupport'
-
-//admin
-import Admin from '../views/dashboard/admin/admin';
 import Default from '../layouts/dashboard/default';
-
-// Testing
-import Test from '../views/test/form-validation';
-import AddRow from '../views/test/form-add-row';
 import ProtectedRoute from '../providers/ProtectedRoute';
 import FirmList from '../views/firms/FirmList';
 import FirmForm from '../views/firms/FirmForm';
+import SettingsPage from '../views/settings/pages/SettingsPage';
 import InvoiceChallan from '../views/invoice-challan/pages/InvoiceChallanForm';
 import InvoiceForm from '../views/invoice/pages/InvoiceForm';
 import InvoiceList from '../views/invoice/pages/InvoiceList';
@@ -101,6 +56,12 @@ import SalarySlipView from '../views/employee/payroll/pages/SalarySlipView';
 import AdvanceList from '../views/employee/advances/pages/AdvanceList';
 
 
+const guardRoute = (moduleName, action, element) => (
+    <ProtectedRoute module={moduleName} action={action}>
+        {element}
+    </ProtectedRoute>
+);
+
 export const DefaultRouter = [
     {
         element: <ProtectedRoute />,
@@ -112,78 +73,81 @@ export const DefaultRouter = [
                     { path: 'dashboard', element: <Index /> },
 
                     /* Organization */
+                    // Settings Route
+                    { path: 'settings', element: guardRoute('firms', ['read', 'update'], <SettingsPage />) },
+
                     // Firm Routes
-                    { path: 'firms', element: <FirmList /> },
-                    { path: 'firms/create', element: <FirmForm mode="create" /> },
-                    { path: 'firms/:id/edit', element: <FirmForm mode="edit" /> },
+                    { path: 'firms', element: guardRoute('firms', 'read', <FirmList />) },
+                    { path: 'firms/create', element: guardRoute('firms', 'create', <FirmForm mode="create" />) },
+                    { path: 'firms/:id/edit', element: guardRoute('firms', 'update', <FirmForm mode="edit" />) },
 
                     // Party Routes
-                    { path: 'parties', element: <PartyList /> },
-                    { path: 'parties/create', element: <PartyForm mode="create" /> },
-                    { path: 'parties/:id/edit', element: <PartyForm mode="edit" /> },
-                    { path: 'parties/:id/ledger', element: <PartyLedgerPage /> },
-                    { path: 'parties/party-roles', element: <PartyRoleList /> },
-                    { path: 'organization/party-roles', element: <PartyRoleList /> },
+                    { path: 'parties', element: guardRoute('parties', 'read', <PartyList />) },
+                    { path: 'parties/create', element: guardRoute('parties', 'create', <PartyForm mode="create" />) },
+                    { path: 'parties/:id/edit', element: guardRoute('parties', 'update', <PartyForm mode="edit" />) },
+                    { path: 'parties/:id/ledger', element: guardRoute('parties', 'read', <PartyLedgerPage />) },
+                    { path: 'parties/party-roles', element: guardRoute('parties', 'read', <PartyRoleList />) },
+                    { path: 'organization/party-roles', element: guardRoute('parties', 'read', <PartyRoleList />) },
 
                     /* Masters */
-                    { path: 'masters/products', element: <ProductList /> },
-                    { path: 'masters/products/create', element: <ProductForm mode="create" /> },
-                    { path: 'masters/products/:id/edit', element: <ProductForm mode="edit" /> },
-                    { path: 'masters/products/:id', element: <ProductView /> },
-                    { path: 'masters/contact-roles', element: <ContactRoleList /> },
+                    { path: 'masters/products', element: guardRoute('products', 'read', <ProductList />) },
+                    { path: 'masters/products/create', element: guardRoute('products', 'create', <ProductForm mode="create" />) },
+                    { path: 'masters/products/:id/edit', element: guardRoute('products', 'update', <ProductForm mode="edit" />) },
+                    { path: 'masters/products/:id', element: guardRoute('products', 'read', <ProductView />) },
+                    { path: 'masters/contact-roles', element: guardRoute('masters', 'read', <ContactRoleList />) },
 
                     /* Sales */
                     // Quotation Routes
-                    { path: 'sales/quotation', element: <QuotationList /> },
-                    { path: 'sales/quotation/create', element: <QuotationForm mode="create" /> },
-                    { path: 'sales/quotation/:id/edit', element: <QuotationForm mode="edit" /> },
-                    { path: 'sales/quotation/:id/duplicate', element: <QuotationForm mode="duplicate" /> },
+                    { path: 'sales/quotation', element: guardRoute('quotations', 'read', <QuotationList />) },
+                    { path: 'sales/quotation/create', element: guardRoute('quotations', 'create', <QuotationForm mode="create" />) },
+                    { path: 'sales/quotation/:id/edit', element: guardRoute('quotations', 'update', <QuotationForm mode="edit" />) },
+                    { path: 'sales/quotation/:id/duplicate', element: guardRoute('quotations', 'create', <QuotationForm mode="duplicate" />) },
 
                     // Proforma Invoice Routes
-                    { path: 'sales/proforma-invoice', element: <ProformaList /> },
-                    { path: 'sales/proforma-invoice/create', element: <ProformaForm mode="create" /> },
-                    { path: 'sales/proforma-invoice/:id/edit', element: <ProformaForm mode="edit" /> },
-                    { path: 'sales/proforma-invoice/:id/duplicate', element: <ProformaForm mode="duplicate" /> },
+                    { path: 'sales/proforma-invoice', element: guardRoute('proforma-invoices', 'read', <ProformaList />) },
+                    { path: 'sales/proforma-invoice/create', element: guardRoute('proforma-invoices', 'create', <ProformaForm mode="create" />) },
+                    { path: 'sales/proforma-invoice/:id/edit', element: guardRoute('proforma-invoices', 'update', <ProformaForm mode="edit" />) },
+                    { path: 'sales/proforma-invoice/:id/duplicate', element: guardRoute('proforma-invoices', 'create', <ProformaForm mode="duplicate" />) },
 
                     // Invoice Routes
-                    { path: 'sales/invoice', element: <InvoiceList /> },
-                    { path: 'sales/invoice/create', element: <InvoiceForm mode="create" /> },
-                    { path: 'sales/invoice/:id/edit', element: <InvoiceForm mode="edit" /> },
-                    { path: 'sales/invoice/:id/duplicate', element: <InvoiceForm mode="duplicate" /> },
+                    { path: 'sales/invoice', element: guardRoute('invoices', 'read', <InvoiceList />) },
+                    { path: 'sales/invoice/create', element: guardRoute('invoices', 'create', <InvoiceForm mode="create" />) },
+                    { path: 'sales/invoice/:id/edit', element: guardRoute('invoices', 'update', <InvoiceForm mode="edit" />) },
+                    { path: 'sales/invoice/:id/duplicate', element: guardRoute('invoices', 'create', <InvoiceForm mode="duplicate" />) },
 
                     // Challan Routes
-                    { path: 'sales/challans', element: <InvoiceChallanList /> },
-                    { path: 'sales/challans/create', element: <InvoiceChallan mode="create" /> },
-                    { path: 'sales/challans/:id/edit', element: <InvoiceChallan mode="edit" /> },
+                    { path: 'sales/challans', element: guardRoute('challans', 'read', <InvoiceChallanList />) },
+                    { path: 'sales/challans/create', element: guardRoute('challans', 'create', <InvoiceChallan mode="create" />) },
+                    { path: 'sales/challans/:id/edit', element: guardRoute('challans', 'update', <InvoiceChallan mode="edit" />) },
 
                     // Eway bill Routes
-                    { path: 'sales/eway-bill', element: <EwayBillList /> },
-                    { path: 'sales/eway-bill/create', element: <EwayBillForm mode="create" /> },
-                    { path: 'sales/eway-bill/:id/edit', element: <EwayBillForm mode="edit" /> },
+                    { path: 'sales/eway-bill', element: guardRoute('eway-bills', 'read', <EwayBillList />) },
+                    { path: 'sales/eway-bill/create', element: guardRoute('eway-bills', 'create', <EwayBillForm mode="create" />) },
+                    { path: 'sales/eway-bill/:id/edit', element: guardRoute('eway-bills', 'update', <EwayBillForm mode="edit" />) },
 
                     /* Purchase */
                     // Purchase order Routes
-                    { path: 'purchase/purchase-order', element: <PurchaseOrderList /> },
-                    { path: 'purchase/purchase-order/create', element: <PurchaseOrderForm mode="create" /> },
-                    { path: 'purchase/purchase-order/:id/edit', element: <PurchaseOrderForm mode="edit" /> },
+                    { path: 'purchase/purchase-order', element: guardRoute('purchase-orders', 'read', <PurchaseOrderList />) },
+                    { path: 'purchase/purchase-order/create', element: guardRoute('purchase-orders', 'create', <PurchaseOrderForm mode="create" />) },
+                    { path: 'purchase/purchase-order/:id/edit', element: guardRoute('purchase-orders', 'update', <PurchaseOrderForm mode="edit" />) },
 
                     // Vendor Bills (Accounts Payable) Routes
-                    { path: 'purchase/vendor-bills', element: <VendorBillList /> },
-                    { path: 'purchase/vendor-bills/create', element: <VendorBillForm mode="create" /> },
-                    { path: 'purchase/vendor-bills/:id', element: <VendorBillDetail /> },
-                    { path: 'purchase/vendor-bills/:id/edit', element: <VendorBillForm mode="edit" /> },
+                    { path: 'purchase/vendor-bills', element: guardRoute('vendor-bills', 'read', <VendorBillList />) },
+                    { path: 'purchase/vendor-bills/create', element: guardRoute('vendor-bills', 'create', <VendorBillForm mode="create" />) },
+                    { path: 'purchase/vendor-bills/:id', element: guardRoute('vendor-bills', 'read', <VendorBillDetail />) },
+                    { path: 'purchase/vendor-bills/:id/edit', element: guardRoute('vendor-bills', 'update', <VendorBillForm mode="edit" />) },
 
                     /* Payments */
                     // Customer Receipts (Inward)
-                    { path: 'payments', element: <PaymentReceiptList /> },
-                    { path: 'payments/receipts', element: <PaymentReceiptList /> },
-                    { path: 'payments/receipts/create', element: <PaymentReceiptForm /> },
-                    { path: 'payments/receipts/:id', element: <PaymentReceiptDetail /> },
+                    { path: 'payments', element: guardRoute('payments', 'read', <PaymentReceiptList />) },
+                    { path: 'payments/receipts', element: guardRoute('payments', 'read', <PaymentReceiptList />) },
+                    { path: 'payments/receipts/create', element: guardRoute('payments', 'create', <PaymentReceiptForm />) },
+                    { path: 'payments/receipts/:id', element: guardRoute('payments', 'read', <PaymentReceiptDetail />) },
 
                     // Vendor Payments (Outward)
-                    { path: 'payments/vendor-payments', element: <VendorPaymentList /> },
-                    { path: 'payments/vendor-payments/create', element: <VendorPaymentForm /> },
-                    { path: 'payments/vendor-payments/:id', element: <VendorPaymentDetail /> },
+                    { path: 'payments/vendor-payments', element: guardRoute('payments', 'read', <VendorPaymentList />) },
+                    { path: 'payments/vendor-payments/create', element: guardRoute('payments', 'create', <VendorPaymentForm />) },
+                    { path: 'payments/vendor-payments/:id', element: guardRoute('payments', 'read', <VendorPaymentDetail />) },
 
                     /* Employee & Payroll Management */
                     { path: 'employee', element: <ProtectedRoute module="employees" action="read"><EmployeeList /></ProtectedRoute> },
@@ -214,180 +178,29 @@ export const DefaultRouter = [
                     { path: 'dashboard/employee/salary-templates', element: <ProtectedRoute module="salary-templates" action="read"><SalaryTemplates /></ProtectedRoute> },
                     { path: 'dashboard/employee/salary-slip/:id', element: <ProtectedRoute module="payroll" action="read"><SalarySlipView /></ProtectedRoute> },
                     { path: 'dashboard/employee/advances', element: <ProtectedRoute module="payroll" action="read"><AdvanceList /></ProtectedRoute> },
+                    // User Management & Security
                     {
-                        path: 'dashboard/special-pages/billing',
-                element: <Billing />
-            },
-            {
-                path: 'dashboard/special-pages/calender',
-                element: <Calender />
-            },
-            {
-                path: 'dashboard/special-pages/kanban',
-                element: <Kanban />
-            },
-            {
-                path: 'dashboard/special-pages/pricing',
-                element: <Pricing />
-            },
-            {
-                path: 'dashboard/special-pages/timeline',
-                element: <Timeline />
-            },
-            {
-                path: 'dashboard/special-pages/rtl-support',
-                element: <RtlSupport />,
-            },
-            {
-                path: 'dashboard/app/user-profile',
-                element: <ProtectedRoute><UserProfile /></ProtectedRoute>
-            },
-            {
-                path: 'dashboard/app/user-add',
-                element: <ProtectedRoute module="users" action="create"><UserAdd /></ProtectedRoute>
-            },
-            {
-                path: 'dashboard/app/user-list',
-                element: <ProtectedRoute module="users" action="read"><UserList /></ProtectedRoute>
-            },
-            {
-                path: 'dashboard/admin/roles-permissions',
-                element: <ProtectedRoute module="users" action="read"><RolesPermissionStudio /></ProtectedRoute>
-            },
-            {
-                path: 'admin/roles-permissions',
-                element: <ProtectedRoute module="users" action="read"><RolesPermissionStudio /></ProtectedRoute>
-            },
-            {
-                path: 'dashboard/customer-add',
-                element: <CustomerAdd />
-            },
-            {
-                path: 'dashboard/customer-edit/:id',
-                element: <CustomerAdd />
-            },
-            {
-                path: 'dashboard/customer-list',
-                element: <CustomerList />
-            },
-            {
-                path: 'dashboard/admin/admin',
-                element: <ProtectedRoute module="users" action="read"><Admin /></ProtectedRoute>
-            },
-            // Widget
-            {
-                path: 'dashboard/widget/widgetbasic',
-                element: <Widgetbasic />
-            },
-            {
-                path: 'dashboard/widget/widgetchart',
-                element: <Widgetchart />
-            },
-            {
-                path: 'dashboard/widget/widgetcard',
-                element: <Widgetcard />
-            },
-            // Map
-            {
-                path: 'dashboard/map/google',
-                element: <Google />
-            },
-            {
-                path: 'dashboard/map/vector',
-                element: <Vector />
-            },
-            // Form
-            {
-                path: 'dashboard/form/form-element',
-                element: <FormElement />
-            },
-            {
-                path: 'dashboard/form/form-wizard',
-                element: <FormWizard />
-            },
-            {
-                path: 'dashboard/form/form-validation',
-                element: <FormValidation />
-            },
-            // Table
-            {
-                path: 'dashboard/table/bootstrap-table',
-                element: <BootstrapTable />
-            },
-            {
-                path: 'dashboard/table/table-data',
-                element: <TableData />
-            },
-            // Icon
-            {
-                path: 'dashboard/icon/solid',
-                element: <Solid />
-            },
-            {
-                path: 'dashboard/icon/outline',
-                element: <Outline />
-            },
-            {
-                path: 'dashboard/icon/dual-tone',
-                element: <DualTone />
-            },
-            {
-                path: 'test/form-validation',
-                element: <Test />
-            },
-            {
-                path: 'test/form-add-row',
-                element: <AddRow />
+                        path: 'dashboard/app/user-profile',
+                        element: <ProtectedRoute><UserProfile /></ProtectedRoute>
+                    },
+                    {
+                        path: 'dashboard/app/user-add',
+                        element: <ProtectedRoute module="users" action="create"><UserAdd /></ProtectedRoute>
+                    },
+                    {
+                        path: 'dashboard/app/user-list',
+                        element: <ProtectedRoute module="users" action="read"><UserList /></ProtectedRoute>
+                    },
+                    {
+                        path: 'dashboard/admin/roles-permissions',
+                        element: <ProtectedRoute module="users" action="read"><RolesPermissionStudio /></ProtectedRoute>
+                    },
+                    {
+                        path: 'admin/roles-permissions',
+                        element: <ProtectedRoute module="users" action="read"><RolesPermissionStudio /></ProtectedRoute>
+                    }
+                ]
             }
         ]
     }
-]
-    }
-]
-// const DefaultRouter = () => {
-//     return (
-//         <TransitionGroup>
-//             <CSSTransition classNames="fadein" timeout={300}>
-//                 <Switch>
-//                     <Route path="/dashboard" exact component={Index} />
-//                     {/* user */}
-//                     <Route path="/dashboard/app/user-profile"     exact component={UserProfile} />
-//                     <Route path="/dashboard/app/user-add"         exact component={UserAdd}/>
-//                     <Route path="/dashboard/app/user-list"        exact component={UserList}/>
-//                     <Route path="/dashboard/app/user-privacy-setting" exact component={userProfileEdit}/>
-//                      {/* widget */}
-//                      <Route path="/dashboard/widget/widgetbasic"   exact component={Widgetbasic}/>
-//                      <Route path="/dashboard/widget/widgetcard"    exact component={Widgetcard}/>
-//                      <Route path="/dashboard/widget/widgetchart"   exact component={Widgetchart}/>
-//                      {/* icon */}
-//                      <Route path="/dashboard/icon/solid"           exact component={Solid}/>
-//                      <Route path="/dashboard/icon/outline"         exact component={Outline}/>
-//                      <Route path="/dashboard/icon/dual-tone"       exact component={DualTone}/>
-//                      {/* From */}
-//                      <Route path="/dashboard/form/form-element"    exact component={FormElement}/>
-//                      <Route path="/dashboard/form/form-validation" exact component={FormValidation}/>
-//                      <Route path="/dashboard/form/form-wizard"     exact component={FormWizard}/>
-//                      {/* table */}
-//                      <Route path="/dashboard/table/bootstrap-table" exact component={BootstrapTable}/>
-//                      <Route path="/dashboard/table/table-data"      exact component={TableData}/>
-//                      {/*special pages */}
-//                      <Route path="/dashboard/special-pages/billing" exact component={Billing}/>
-//                      <Route path="/dashboard/special-pages/kanban" exact component={Kanban}/>
-//                      <Route path="/dashboard/special-pages/pricing" exact component={Pricing}/>
-//                      <Route path="/dashboard/special-pages/timeline" exact component={Timeline}/>
-//                      <Route path="/dashboard/special-pages/calender" exact component={Calender}/>
-//                      {/* map */}
-//                      <Route path="/dashboard/map/vector" exact component={Vector}/>
-//                      <Route path="/dashboard/map/google" exact component={Google}/>
-//                      {/* extra */}
-//                      <Route path="/dashboard/extra/privacy-policy" exact component={PrivacyPolicy}/>
-//                      <Route path="/dashboard/extra/terms-of-service" exact component={TermsofService}/>
-//                      {/*admin*/}
-//                      <Route path="/dashboard/admin/admin" exact component={Admin}/>
-//                 </Switch>
-//             </CSSTransition>
-//         </TransitionGroup>
-//     )
-// }
-
-// export default DefaultRouter
+];

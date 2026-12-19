@@ -11,7 +11,11 @@ export const getInvoicePagination = asyncHandler(async ({
     paymentStatus = '',
     startDate = '',
     endDate = '',
-    hasEwayBill = ''
+    hasEwayBill = '',
+    partyId = '',
+    isOverdue = '',
+    minAmount = '',
+    maxAmount = ''
 }) => {
     const params = { page, pageSize };
     if (search) params.search = search;
@@ -20,6 +24,10 @@ export const getInvoicePagination = asyncHandler(async ({
     if (startDate) params.startDate = startDate;
     if (endDate) params.endDate = endDate;
     if (hasEwayBill !== '' && hasEwayBill !== undefined && hasEwayBill !== null) params.hasEwayBill = hasEwayBill;
+    if (partyId) params.partyId = partyId;
+    if (isOverdue !== '' && isOverdue !== undefined && isOverdue !== null) params.isOverdue = isOverdue;
+    if (minAmount !== '' && minAmount !== undefined && minAmount !== null) params.minAmount = minAmount;
+    if (maxAmount !== '' && maxAmount !== undefined && maxAmount !== null) params.maxAmount = maxAmount;
 
     const res = await api.request({
         url: '/invoice/pagination',
@@ -37,7 +45,11 @@ export const getInvoiceSummary = asyncHandler(async ({
     paymentStatus = '',
     startDate = '',
     endDate = '',
-    hasEwayBill = ''
+    hasEwayBill = '',
+    partyId = '',
+    isOverdue = '',
+    minAmount = '',
+    maxAmount = ''
 } = {}) => {
     const params = {};
     if (search) params.search = search;
@@ -46,6 +58,10 @@ export const getInvoiceSummary = asyncHandler(async ({
     if (startDate) params.startDate = startDate;
     if (endDate) params.endDate = endDate;
     if (hasEwayBill !== '' && hasEwayBill !== undefined && hasEwayBill !== null) params.hasEwayBill = hasEwayBill;
+    if (partyId) params.partyId = partyId;
+    if (isOverdue !== '' && isOverdue !== undefined && isOverdue !== null) params.isOverdue = isOverdue;
+    if (minAmount !== '' && minAmount !== undefined && minAmount !== null) params.minAmount = minAmount;
+    if (maxAmount !== '' && maxAmount !== undefined && maxAmount !== null) params.maxAmount = maxAmount;
 
     const res = await api.request({
         url: '/invoice/summary',
@@ -65,7 +81,11 @@ export const getInvoice = asyncHandler(async ({
     paymentStatus = '',
     startDate = '',
     endDate = '',
-    hasEwayBill = ''
+    hasEwayBill = '',
+    partyId = '',
+    isOverdue = '',
+    minAmount = '',
+    maxAmount = ''
 }) => {
     const params = { page, pageSize };
     if (search) params.search = search;
@@ -74,6 +94,10 @@ export const getInvoice = asyncHandler(async ({
     if (startDate) params.startDate = startDate;
     if (endDate) params.endDate = endDate;
     if (hasEwayBill !== '' && hasEwayBill !== undefined && hasEwayBill !== null) params.hasEwayBill = hasEwayBill;
+    if (partyId) params.partyId = partyId;
+    if (isOverdue !== '' && isOverdue !== undefined && isOverdue !== null) params.isOverdue = isOverdue;
+    if (minAmount !== '' && minAmount !== undefined && minAmount !== null) params.minAmount = minAmount;
+    if (maxAmount !== '' && maxAmount !== undefined && maxAmount !== null) params.maxAmount = maxAmount;
 
     const res = await api.request({
         url: '/invoice',
@@ -169,7 +193,8 @@ export const bulkRestoreInvoices = asyncHandler(async ({ ids = [] }) => {
 
 // Get unmapped invoice challan by invoice id
 export const getUnmappedInvoiceChallanByInvoiceId = asyncHandler(async (id, partyId = null) => {
-    let url = `/invoice-challan/invoice/${id}?includeUnmappedChallans=true`;
+    const safeId = id || 0;
+    let url = `/invoice-challan/invoice/${safeId}?includeUnmappedChallans=true`;
     if (partyId) {
         url += `&partyId=${partyId}`;
     }
@@ -182,9 +207,14 @@ export const getUnmappedInvoiceChallanByInvoiceId = asyncHandler(async (id, part
 })
 
 // Get unmapped purchase order by invoice id
-export const getUnmappedPurchaseOrderByInvoiceId = asyncHandler(async (id) => {
+export const getUnmappedPurchaseOrderByInvoiceId = asyncHandler(async (id, partyId = null) => {
+    const safeId = id || 0;
+    let url = `/purchase-order/invoice/${safeId}?includeUnmappedPurchaseOrders=true`;
+    if (partyId) {
+        url += `&partyId=${partyId}`;
+    }
     const res = await api.request({
-        url: `/purchase-order/invoice/${id}?includeUnmappedPurchaseOrders=true`,
+        url,
         method: requestMethod.GET
     });
 
@@ -193,8 +223,9 @@ export const getUnmappedPurchaseOrderByInvoiceId = asyncHandler(async (id) => {
 
 // Get unmapped eway bill by invoice id
 export const getUnmappedEwayBillByInvoiceId = asyncHandler(async (id) => {
+    const safeId = id || 0;
     const res = await api.request({
-        url: `/ewaybill/invoice/${id}?includeUnmappedEwayBills=true`,
+        url: `/ewaybill/invoice/${safeId}?includeUnmappedEwayBills=true`,
         method: requestMethod.GET
     });
 
@@ -202,13 +233,16 @@ export const getUnmappedEwayBillByInvoiceId = asyncHandler(async (id) => {
 })
 
 // Download invoice PDF
-export const downloadInvoice = asyncHandler(async (id) => {
+export const downloadInvoice = asyncHandler(async (id, { signal, onDownloadProgress } = {}) => {
     const invoiceId = (typeof id === 'object' && id !== null) ? (id.invoiceId || id.id) : id;
     try {
         const res = await api.request({
             url: `/invoice/${invoiceId}/pdf`,
             method: requestMethod.GET,
             responseType: "blob",
+            timeout: 60000,
+            signal,
+            onDownloadProgress,
         });
 
         return {
@@ -217,8 +251,12 @@ export const downloadInvoice = asyncHandler(async (id) => {
         };
     } catch (error) {
         if (error.response?.data instanceof Blob) {
-            const text = await error.response.data.text();
-            error.response.data = JSON.parse(text);
+            try {
+                const text = await error.response.data.text();
+                error.response.data = JSON.parse(text);
+            } catch {
+                // Keep original error if response body is not valid JSON
+            }
         }
 
         throw error;

@@ -11,8 +11,9 @@ import usePermission from '../../hooks/usePermission';
  */
 export const Can = ({ I, this: moduleName, children, fallback = null }) => {
     const { can } = usePermission();
+    const actions = Array.isArray(I) ? I : [I];
 
-    if (can(moduleName, I)) {
+    if (actions.some((action) => can(moduleName, action))) {
         return <>{children}</>;
     }
 

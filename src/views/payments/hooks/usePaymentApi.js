@@ -21,7 +21,8 @@ import {
     deletePayment,
     restorePayment,
     bulkDeletePayments,
-    bulkRestorePayments
+    bulkRestorePayments,
+    updatePaymentMetadata
 } from "../api";
 import { toast } from "react-toastify";
 import { useDispatch } from "react-redux";
@@ -164,7 +165,9 @@ export const useCreatePayment = () => {
             queryClient.invalidateQueries({ queryKey: ["unpaidInvoices"] });
             queryClient.invalidateQueries({ queryKey: ["invoiceList"] });
             queryClient.invalidateQueries({ queryKey: ["invoicePagination"] });
+            queryClient.invalidateQueries({ queryKey: ["invoiceSummary"] });
             queryClient.invalidateQueries({ queryKey: ["invoiceById"] });
+            queryClient.invalidateQueries({ queryKey: ["invoicePaymentHistory"] });
             queryClient.invalidateQueries({ queryKey: ["nextReceiptNumber"] });
         },
         onError: (err) => {
@@ -201,7 +204,9 @@ export const useCancelPayment = () => {
             queryClient.invalidateQueries({ queryKey: ["unpaidInvoices"] });
             queryClient.invalidateQueries({ queryKey: ["invoiceList"] });
             queryClient.invalidateQueries({ queryKey: ["invoicePagination"] });
+            queryClient.invalidateQueries({ queryKey: ["invoiceSummary"] });
             queryClient.invalidateQueries({ queryKey: ["invoiceById"] });
+            queryClient.invalidateQueries({ queryKey: ["invoicePaymentHistory"] });
         },
         onError: (err) => {
             dispatch(clearLoading());
@@ -564,10 +569,41 @@ export const useApplyCustomerAdvance = () => {
             queryClient.invalidateQueries({ queryKey: ["payment"] });
             queryClient.invalidateQueries({ queryKey: ["unpaidInvoices"] });
             queryClient.invalidateQueries({ queryKey: ["invoiceList"] });
+            queryClient.invalidateQueries({ queryKey: ["invoicePagination"] });
+            queryClient.invalidateQueries({ queryKey: ["invoiceSummary"] });
+            queryClient.invalidateQueries({ queryKey: ["invoiceById"] });
+            queryClient.invalidateQueries({ queryKey: ["invoicePaymentHistory"] });
             queryClient.invalidateQueries({ queryKey: ["customerAdvances"] });
         },
         onError: (err) => {
             const errorMsg = err?.response?.data?.message || err?.message || "Failed to apply advance adjustment.";
+            toast.error(errorMsg);
+        }
+    });
+};
+
+/**
+ * Hook to update non-financial payment metadata (date, bank name, payment mode, reference no, notes).
+ * Preserves total amount, party, and invoice allocation balances.
+ */
+export const useUpdatePaymentMetadata = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationKey: ["updatePaymentMetadata"],
+        mutationFn: updatePaymentMetadata,
+        onSuccess: (res) => {
+            toast.success(res?.message || "Payment details updated successfully.");
+            queryClient.invalidateQueries({ queryKey: ["payments"] });
+            queryClient.invalidateQueries({ queryKey: ["paymentsMeta"] });
+            queryClient.invalidateQueries({ queryKey: ["paymentsSummary"] });
+            queryClient.invalidateQueries({ queryKey: ["vendorPayments"] });
+            queryClient.invalidateQueries({ queryKey: ["vendorPaymentsMeta"] });
+            queryClient.invalidateQueries({ queryKey: ["vendorPaymentsSummary"] });
+            queryClient.invalidateQueries({ queryKey: ["payment"] });
+        },
+        onError: (err) => {
+            const errorMsg = err?.response?.data?.message || err?.message || "Failed to update payment details.";
             toast.error(errorMsg);
         }
     });

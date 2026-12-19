@@ -12,11 +12,8 @@ export const calculateLineItemTotals = (item = {}, isInterState = false) => {
     const rate = parseFloat(item.rate || 0);
     const subTotal = qty * rate;
 
-    const discPercent = parseFloat(item.discountPercent ?? item.discount_percent ?? 0);
-    let discAmount = parseFloat(item.discountAmount ?? item.discount_amount ?? 0);
-    if (discPercent > 0) {
-        discAmount = (subTotal * discPercent) / 100;
-    }
+    const discPercent = parseFloat(item.discountPercent ?? item.discount_percent ?? 0) || 0;
+    const discAmount = discPercent > 0 ? (subTotal * discPercent) / 100 : 0;
 
     const taxable = Math.max(0, subTotal - discAmount);
     const taxRate = parseFloat(item.taxRate !== undefined ? item.taxRate : (item.tax_rate !== undefined ? item.tax_rate : 18.00));
