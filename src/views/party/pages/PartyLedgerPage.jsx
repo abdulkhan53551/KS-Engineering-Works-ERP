@@ -303,9 +303,9 @@ const PartyLedgerPage = () => {
             )}
           </Button>
 
-          {/* Download PDF (Triggers Browser File Download History) */}
+          {/* Download PDF (Primary action — triggers Browser File Download History) */}
           <Button
-            variant="outline-danger"
+            variant="primary"
             size="sm"
             className="d-flex align-items-center gap-2 shadow-sm fw-semibold"
             onClick={handleDownloadPdf}
@@ -319,15 +319,15 @@ const PartyLedgerPage = () => {
               </>
             ) : (
               <>
-                <FaDownload size={13} className="text-danger" />
+                <FaDownload size={13} />
                 <span>Download PDF</span>
               </>
             )}
           </Button>
 
-          {/* Print */}
+          {/* Print (Secondary action) */}
           <Button
-            variant="primary"
+            variant="outline-secondary"
             size="sm"
             className="d-flex align-items-center gap-2 shadow-sm fw-semibold"
             onClick={handleExportPrint}

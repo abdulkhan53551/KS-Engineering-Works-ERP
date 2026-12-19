@@ -35,7 +35,6 @@ import {
     FaMagic
 } from 'react-icons/fa';
 import moment from 'moment';
-import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 
 import '../../invoice/pages/invoice.scss';
@@ -51,6 +50,7 @@ import {
     useQuotationSubmit,
     useQuotationSpecs
 } from '../hooks';
+import { useActiveFirmSettings, useHydrateModuleDefaults } from '../../settings/hooks/useSettings';
 
 import { useProducts } from '../../products/hooks/useApi';
 import { useCountryState } from '../../dashboard/hooks/api.hooks';
@@ -133,8 +133,8 @@ const QuotationForm = ({ mode = 'create' }) => {
     const isEditMode = mode === 'edit' && Boolean(id);
     const isDuplicateMode = mode === 'duplicate';
 
-    // Tenant / Active Firm & Branch Context
-    const { activeFirm, activeBranch } = useSelector(state => state.firmReducer || {});
+    // Tenant / Active Firm & Branch Context + Firm Settings
+    const { activeFirm, activeBranch, firmSettings } = useActiveFirmSettings();
 
     // Queries
     const { data: quotationData, isLoading: isQuotationLoading } = useQuotationById(id, {
@@ -345,8 +345,21 @@ const QuotationForm = ({ mode = 'create' }) => {
         handleSubmit,
         setValue,
         watchedDiscountPercent,
-        defaultTncContent: DEFAULT_TNC_CONTENT,
-        defaultSpecialNotes: DEFAULT_SPECIAL_NOTES
+        defaultTncContent: firmSettings?.defaults?.quotation?.termsAndConditions || DEFAULT_TNC_CONTENT,
+        defaultSpecialNotes: firmSettings?.defaults?.quotation?.specialNotes || DEFAULT_SPECIAL_NOTES
+    });
+
+    useHydrateModuleDefaults({
+        enabled: !isEditMode && !isDuplicateMode,
+        defaults: firmSettings?.defaults?.quotation,
+        onApply: (qDefs) => {
+            if (qDefs.paymentTerms) setValue('paymentTerms', qDefs.paymentTerms);
+            if (qDefs.deliveryPeriod) setValue('deliveryPeriod', qDefs.deliveryPeriod);
+            if (qDefs.freightBasis) setValue('freightBasis', qDefs.freightBasis);
+            if (qDefs.warrantyTerms) setValue('warrantyTerms', qDefs.warrantyTerms);
+            if (qDefs.termsAndConditions) setValue('termsAndConditions', qDefs.termsAndConditions);
+            if (qDefs.specialNotes) setValue('specialNotes', qDefs.specialNotes);
+        }
     });
 
     if ((isEditMode || isDuplicateMode) && isQuotationLoading) {
@@ -1070,7 +1083,6 @@ const QuotationForm = ({ mode = 'create' }) => {
                                     label="Customer Name"
                                     required
                                     disabled={isLocked}
-                                    {...register('customerName')}
                                 />
                             </Col>
 

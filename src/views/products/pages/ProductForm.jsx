@@ -21,6 +21,7 @@ import {
     FaEye
 } from 'react-icons/fa';
 import PageLoader from '../../../components/PageLoader';
+import { selectOnFocusProps } from '../../../utilities/formHelpers';
 
 const PRODUCT_DOC_TYPES = [
     { value: 'DRAWING', label: 'Engineering Drawing / Blueprint' },
@@ -400,6 +401,7 @@ const ProductForm = ({ mode = 'create' }) => {
                                                     id="unitWeightKg"
                                                     placeholder="Unit Weight (Kg)"
                                                     style={{ fontSize: '0.84rem' }}
+                                                    {...selectOnFocusProps}
                                                     {...register('unitWeightKg')}
                                                 />
                                                 <Form.Label htmlFor="unitWeightKg" style={{ fontSize: '0.78rem' }}>
@@ -519,6 +521,7 @@ const ProductForm = ({ mode = 'create' }) => {
                                                     placeholder="Selling Rate (₹)"
                                                     style={{ fontSize: '0.84rem' }}
                                                     isInvalid={!!errors.sellingPrice}
+                                                    {...selectOnFocusProps}
                                                     {...register('sellingPrice')}
                                                 />
                                                 <Form.Label htmlFor="sellingPrice" style={{ fontSize: '0.78rem' }}>
@@ -537,6 +540,7 @@ const ProductForm = ({ mode = 'create' }) => {
                                                     placeholder="Purchase Rate (₹)"
                                                     style={{ fontSize: '0.84rem' }}
                                                     isInvalid={!!errors.purchasePrice}
+                                                    {...selectOnFocusProps}
                                                     {...register('purchasePrice')}
                                                 />
                                                 <Form.Label htmlFor="purchasePrice" style={{ fontSize: '0.78rem' }}>

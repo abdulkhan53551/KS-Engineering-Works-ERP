@@ -1,0 +1,641 @@
+.dm-dock-anchor {
+    position: fixed;
+    right: 24px;
+    bottom: 22px;
+    z-index: 1080;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+
+    @media (max-width: 576px) {
+        right: 14px;
+        bottom: 14px;
+    }
+}
+
+@keyframes dm-orb-pop {
+    0% {
+        opacity: 0;
+        transform: scale(0.75) translateY(10px);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+@keyframes dm-card-in {
+    0% {
+        opacity: 0;
+        transform: scale(0.92) translateY(10px);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+@keyframes dm-peek-in {
+    0% {
+        opacity: 0;
+        transform: translateX(10px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes dm-pulse-dot {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.4;
+        transform: scale(0.78);
+    }
+}
+
+@keyframes dm-shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+// ==========================================
+// 1. Compact Circular Orb (Unfocused State)
+// ==========================================
+.dm-orb-shell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: dm-orb-pop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dm-peek-pill {
+    max-width: 230px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.94);
+    color: #f8fafc;
+    font-size: 0.76rem;
+    font-weight: 500;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    animation: dm-peek-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+
+    .dm-peek-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .dm-peek-cta {
+        color: #60a5fa;
+        font-weight: 600;
+        flex-shrink: 0;
+    }
+}
+
+.dm-orb-btn {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow:
+        0 12px 30px -6px rgba(15, 23, 42, 0.28),
+        0 4px 12px rgba(15, 23, 42, 0.12),
+        0 0 0 1px rgba(15, 23, 42, 0.08);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease;
+
+    &:hover,
+    &:focus-visible {
+        transform: translateY(-2px) scale(1.04);
+        box-shadow:
+            0 16px 34px -6px rgba(37, 99, 235, 0.28),
+            0 4px 12px rgba(15, 23, 42, 0.14);
+        outline: none;
+    }
+
+    .dm-orb-svg {
+        position: absolute;
+        inset: 0;
+        transform: rotate(-90deg);
+    }
+
+    .dm-orb-track {
+        fill: none;
+        stroke: #e2e8f0;
+        stroke-width: 3.5;
+    }
+
+    .dm-orb-progress {
+        fill: none;
+        stroke: #2563eb;
+        stroke-width: 3.5;
+        stroke-linecap: round;
+        transition: stroke-dashoffset 0.28s ease, stroke 0.2s ease;
+
+        &.is-done {
+            stroke: #10b981;
+        }
+        &.is-error {
+            stroke: #e11d48;
+        }
+    }
+
+    .dm-orb-center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        z-index: 1;
+    }
+
+    .dm-orb-pct {
+        font-size: 0.66rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: #1e293b;
+        margin-top: 2px;
+    }
+
+    .dm-orb-count-badge {
+        position: absolute;
+        top: -3px;
+        right: -3px;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #0f172a;
+        color: #ffffff;
+        font-size: 0.66rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid #ffffff;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+    }
+}
+
+// ==========================================
+// 2. Expanded Linear Card (Focused State)
+// ==========================================
+.dm-dock-card {
+    width: 400px;
+    max-width: calc(100vw - 24px);
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow:
+        0 20px 48px -12px rgba(15, 23, 42, 0.26),
+        0 8px 20px -6px rgba(15, 23, 42, 0.1),
+        0 0 0 1px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+    transform-origin: bottom right;
+    animation: dm-card-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+
+    @media (max-width: 576px) {
+        width: calc(100vw - 28px);
+    }
+}
+
+.dm-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 14px 11px 16px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #f8fafc;
+    user-select: none;
+
+    .dm-header-left {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+        flex: 1;
+    }
+
+    .dm-header-title {
+        font-size: 0.84rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .dm-header-badge {
+        font-size: 0.7rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(59, 130, 246, 0.22);
+        color: #93c5fd;
+        border: 1px solid rgba(96, 165, 250, 0.25);
+        flex-shrink: 0;
+
+        &.is-done {
+            background: rgba(16, 185, 129, 0.18);
+            color: #6ee7b7;
+            border-color: rgba(52, 211, 153, 0.25);
+        }
+    }
+
+    .dm-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        flex-shrink: 0;
+    }
+
+    .dm-icon-btn {
+        width: 28px;
+        height: 28px;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        color: #94a3b8;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease;
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+        }
+    }
+}
+
+.dm-confirm-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 14px;
+    background: #fefce8;
+    border-bottom: 1px solid #fde68a;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: #854d0e;
+
+    .dm-confirm-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+    }
+
+    .dm-confirm-btn {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        &:hover {
+            background: #f8fafc;
+            border-color: #94a3b8;
+        }
+
+        &.is-danger {
+            background: #dc2626;
+            border-color: #dc2626;
+            color: #ffffff;
+
+            &:hover {
+                background: #b91c1c;
+            }
+        }
+    }
+}
+
+.dm-body {
+    max-height: 290px;
+    overflow-y: auto;
+    background: #ffffff;
+
+    &::-webkit-scrollbar {
+        width: 5px;
+    }
+    &::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 999px;
+    }
+}
+
+.dm-item {
+    position: relative;
+    padding: 13px 15px;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.16s ease;
+
+    &:last-child {
+        border-bottom: none;
+    }
+
+    &:hover {
+        background-color: #f8fafc;
+    }
+}
+
+.dm-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.dm-item-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    flex: 1;
+}
+
+.dm-file-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 0.96rem;
+    border: 1px solid transparent;
+
+    &.is-pdf {
+        background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+        color: #e11d48;
+        border-color: #fecdd3;
+    }
+    &.is-done {
+        background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+        color: #059669;
+        border-color: #a7f3d0;
+    }
+    &.is-error {
+        background: #fff1f2;
+        color: #e11d48;
+        border-color: #fecdd3;
+    }
+    &.is-cancelled {
+        background: #f1f5f9;
+        color: #64748b;
+        border-color: #e2e8f0;
+    }
+}
+
+.dm-file-meta {
+    min-width: 0;
+    flex: 1;
+
+    .dm-file-name {
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: #0f172a;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.3;
+    }
+
+    .dm-file-subrow {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 3px;
+        min-width: 0;
+    }
+
+    .dm-stage-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 0.68rem;
+        font-weight: 600;
+        padding: 1px 7px;
+        border-radius: 999px;
+        flex-shrink: 0;
+
+        &.is-preparing {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+        }
+        &.is-downloading {
+            background: #f0fdf4;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+        }
+    }
+
+    .dm-pulse-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+        animation: dm-pulse-dot 1.2s ease-in-out infinite;
+    }
+
+    .dm-file-status {
+        font-size: 0.73rem;
+        color: #64748b;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+
+        &.is-error {
+            color: #e11d48;
+            font-weight: 500;
+        }
+        &.is-done {
+            color: #059669;
+            font-weight: 500;
+        }
+    }
+}
+
+.dm-item-right {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.dm-pct-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #1e40af;
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+    padding: 2px 7px;
+    border-radius: 6px;
+}
+
+.dm-cancel-btn {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 7px;
+    background: #f1f5f9;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    &:hover {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+}
+
+.dm-pill-btn {
+    height: 27px;
+    padding: 0 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.72rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &:hover {
+        background: #f1f5f9;
+        border-color: #94a3b8;
+        color: #0f172a;
+    }
+
+    &.is-primary {
+        border-color: #bfdbfe;
+        background: #eff6ff;
+        color: #1d4ed8;
+
+        &:hover {
+            background: #dbeafe;
+            border-color: #93c5fd;
+            color: #1e40af;
+        }
+    }
+
+    &.is-retry {
+        border-color: #fde68a;
+        background: #fffbeb;
+        color: #b45309;
+
+        &:hover {
+            background: #fef3c7;
+            border-color: #fcd34d;
+        }
+    }
+}
+
+.dm-action-btn {
+    width: 27px;
+    height: 27px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.74rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    &:hover {
+        background: #e2e8f0;
+        color: #0f172a;
+    }
+}
+
+// Single Continuous Linear Bar inside Expanded Row
+.dm-linear-track {
+    margin-top: 9px;
+    height: 4px;
+    width: 100%;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+
+.dm-linear-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2563eb 0%, #3b82f6 50%, #60a5fa 100%);
+    background-size: 200% 100%;
+    transition: width 0.28s ease;
+    animation: dm-shimmer 1.4s linear infinite;
+
+    &.is-transferring {
+        background: linear-gradient(90deg, #2563eb 0%, #0ea5e9 50%, #10b981 100%);
+        background-size: 200% 100%;
+    }
+}
+
+.dm-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 15px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    font-size: 0.73rem;
+    color: #64748b;
+
+    .dm-footer-clear {
+        border: none;
+        background: transparent;
+        color: #2563eb;
+        font-weight: 600;
+        font-size: 0.73rem;
+        padding: 2px 6px;
+        border-radius: 5px;
+        cursor: pointer;
+
+        &:hover {
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
+    }
+}

@@ -31,12 +31,17 @@ import BulkActionBar from '../../../../components/trash/BulkActionBar';
 import moment from 'moment';
 import { useListPagination, useRowSelection } from '../../../../hooks/useListManager';
 import useTrashActions from '../../../../hooks/useTrashActions';
+import usePermission from '../../../../hooks/usePermission';
 
 /**
  * ContactRoleList Component
  * Master list for Contact Roles with Recycle Bin, Multi-Selection, and Debounced Search.
  */
 const ContactRoleList = () => {
+    const { can } = usePermission();
+    const canCreate = can('masters', 'create');
+    const canUpdate = can('masters', 'update');
+    const canDelete = can('masters', 'delete');
     const [searchParams, setSearchParams] = useSearchParams();
     const [statusFilter, setStatusFilter] = useState('');
     const [sortConfig, setSortConfig] = useState({ key: '', direction: 'asc' });
@@ -241,10 +246,10 @@ const ContactRoleList = () => {
                             </div>
 
                             {/* Active vs Recycle Bin Tabs */}
-                            <TrashTabFilter isTrash={isTrash} onTabChange={handleTabChange} />
+                            {canDelete && <TrashTabFilter isTrash={isTrash} onTabChange={handleTabChange} />}
 
                             <div className="d-flex align-items-center gap-2">
-                                {!isTrash && (
+                                {!isTrash && canCreate && (
                                     <Button
                                         variant="primary"
                                         size="sm"
@@ -260,23 +265,25 @@ const ContactRoleList = () => {
                         </Card.Header>
 
                         {/* Bulk Action Bar */}
-                        <BulkActionBar
-                            selectedCount={selectedCount}
-                            isTrash={isTrash}
-                            onBulkDelete={() => confirmBulkSoftDelete(selectedCount, () => {
-                                bulkDeleteRoles({ ids: selectedIds, isPermanentDelete: false });
-                                handleDeselectAll();
-                            })}
-                            onBulkRestore={() => confirmBulkRestore(selectedCount, () => {
-                                bulkRestoreRoles({ ids: selectedIds });
-                                handleDeselectAll();
-                            })}
-                            onBulkPermanentDelete={() => confirmBulkPermanentDelete(selectedCount, () => {
-                                bulkDeleteRoles({ ids: selectedIds, isPermanentDelete: true });
-                                handleDeselectAll();
-                            })}
-                            onDeselectAll={handleDeselectAll}
-                        />
+                        {canDelete && (
+                            <BulkActionBar
+                                selectedCount={selectedCount}
+                                isTrash={isTrash}
+                                onBulkDelete={() => confirmBulkSoftDelete(selectedCount, () => {
+                                    bulkDeleteRoles({ ids: selectedIds, isPermanentDelete: false });
+                                    handleDeselectAll();
+                                })}
+                                onBulkRestore={() => confirmBulkRestore(selectedCount, () => {
+                                    bulkRestoreRoles({ ids: selectedIds });
+                                    handleDeselectAll();
+                                })}
+                                onBulkPermanentDelete={() => confirmBulkPermanentDelete(selectedCount, () => {
+                                    bulkDeleteRoles({ ids: selectedIds, isPermanentDelete: true });
+                                    handleDeselectAll();
+                                })}
+                                onDeselectAll={handleDeselectAll}
+                            />
+                        )}
 
                         <Card.Body className="px-0">
                             {/* PageLoader for background refetching */}
@@ -463,7 +470,7 @@ const ContactRoleList = () => {
                                                             : (searchTerm ? `No contact roles matching "${searchTerm}"` : 'No contact roles found.')
                                                         }
                                                     </div>
-                                                    {!searchTerm && !isTrash && (
+                                                    {!searchTerm && !isTrash && canCreate && (
                                                         <Button
                                                             variant="outline-primary"
                                                             size="sm"
@@ -544,54 +551,62 @@ const ContactRoleList = () => {
                                                                         </Button>
                                                                     </OverlayTrigger>
 
-                                                                    <OverlayTrigger placement="top" overlay={<Tooltip>Edit Role</Tooltip>}>
-                                                                        <Button
-                                                                            variant="outline-success"
-                                                                            size="sm"
-                                                                            className="p-1 px-2 d-inline-flex align-items-center justify-content-center"
-                                                                            onClick={() => handleOpenModal('edit', item)}
-                                                                        >
-                                                                            <FaPen size={10} />
-                                                                        </Button>
-                                                                    </OverlayTrigger>
+                                                                    {canUpdate && (
+                                                                        <OverlayTrigger placement="top" overlay={<Tooltip>Edit Role</Tooltip>}>
+                                                                            <Button
+                                                                                variant="outline-success"
+                                                                                size="sm"
+                                                                                className="p-1 px-2 d-inline-flex align-items-center justify-content-center"
+                                                                                onClick={() => handleOpenModal('edit', item)}
+                                                                            >
+                                                                                <FaPen size={10} />
+                                                                            </Button>
+                                                                        </OverlayTrigger>
+                                                                    )}
 
-                                                                    <OverlayTrigger placement="top" overlay={<Tooltip>Move to Bin</Tooltip>}>
-                                                                        <Button
-                                                                            variant="outline-danger"
-                                                                            size="sm"
-                                                                            className="p-1 px-2 d-inline-flex align-items-center justify-content-center"
-                                                                            disabled={isDeleting}
-                                                                            onClick={() => confirmSoftDelete(item.name || item.roleName || item.code, () => deleteRole({ id: item.id, isPermanentDelete: false }))}
-                                                                        >
-                                                                            <FaTrash size={10} />
-                                                                        </Button>
-                                                                    </OverlayTrigger>
+                                                                    {canDelete && (
+                                                                        <OverlayTrigger placement="top" overlay={<Tooltip>Move to Bin</Tooltip>}>
+                                                                            <Button
+                                                                                variant="outline-danger"
+                                                                                size="sm"
+                                                                                className="p-1 px-2 d-inline-flex align-items-center justify-content-center"
+                                                                                disabled={isDeleting}
+                                                                                onClick={() => confirmSoftDelete(item.name || item.roleName || item.code, () => deleteRole({ id: item.id, isPermanentDelete: false }))}
+                                                                            >
+                                                                                <FaTrash size={10} />
+                                                                            </Button>
+                                                                        </OverlayTrigger>
+                                                                    )}
                                                                 </>
                                                             ) : (
                                                                 <>
-                                                                    <OverlayTrigger placement="top" overlay={<Tooltip>Restore Role</Tooltip>}>
-                                                                        <Button
-                                                                            variant="outline-success"
-                                                                            size="sm"
-                                                                            className="p-1 px-2 d-inline-flex align-items-center justify-content-center"
-                                                                            disabled={isRestoring}
-                                                                            onClick={() => confirmRestore(item.name || item.roleName || item.code, () => restoreRole(item.id))}
-                                                                        >
-                                                                            <FaUndo size={11} />
-                                                                        </Button>
-                                                                    </OverlayTrigger>
+                                                                    {canDelete && (
+                                                                        <>
+                                                                            <OverlayTrigger placement="top" overlay={<Tooltip>Restore Role</Tooltip>}>
+                                                                                <Button
+                                                                                    variant="outline-success"
+                                                                                    size="sm"
+                                                                                    className="p-1 px-2 d-inline-flex align-items-center justify-content-center"
+                                                                                    disabled={isRestoring}
+                                                                                    onClick={() => confirmRestore(item.name || item.roleName || item.code, () => restoreRole(item.id))}
+                                                                                >
+                                                                                    <FaUndo size={11} />
+                                                                                </Button>
+                                                                            </OverlayTrigger>
 
-                                                                    <OverlayTrigger placement="top" overlay={<Tooltip>Permanently Delete</Tooltip>}>
-                                                                        <Button
-                                                                            variant="outline-danger"
-                                                                            size="sm"
-                                                                            className="p-1 px-2 d-inline-flex align-items-center justify-content-center"
-                                                                            disabled={isDeleting}
-                                                                            onClick={() => confirmPermanentDelete(item.name || item.roleName || item.code, () => deleteRole({ id: item.id, isPermanentDelete: true }))}
-                                                                        >
-                                                                            <FaExclamationTriangle size={11} />
-                                                                        </Button>
-                                                                    </OverlayTrigger>
+                                                                            <OverlayTrigger placement="top" overlay={<Tooltip>Permanently Delete</Tooltip>}>
+                                                                                <Button
+                                                                                    variant="outline-danger"
+                                                                                    size="sm"
+                                                                                    className="p-1 px-2 d-inline-flex align-items-center justify-content-center"
+                                                                                    disabled={isDeleting}
+                                                                                    onClick={() => confirmPermanentDelete(item.name || item.roleName || item.code, () => deleteRole({ id: item.id, isPermanentDelete: true }))}
+                                                                                >
+                                                                                    <FaExclamationTriangle size={11} />
+                                                                                </Button>
+                                                                            </OverlayTrigger>
+                                                                        </>
+                                                                    )}
                                                                 </>
                                                             )}
                                                         </div>

@@ -34,10 +34,20 @@ import {
 
 import QuotationPdfModal from '../components/QuotationPdfModal';
 import TableActionMenu, { useTableActionMenu } from '../../../components/common/TableActionMenu';
+import { usePermission } from '../../../hooks/usePermission';
 
 const QuotationList = () => {
     const navigate = useNavigate();
     const { navigateWithBranch, BranchModal } = useBranchAction();
+    const { can } = usePermission();
+
+    const canCreate = can('quotations', 'create');
+    const canUpdate = can('quotations', 'update');
+    const canDelete = can('quotations', 'delete');
+    const canApprove = can('quotations', 'approve');
+    const canPrint = can('quotations', 'print');
+    const canConvertProforma = can('proforma-invoices', 'create');
+    const hasQuotationMoreActions = canCreate || canConvertProforma || canApprove || canDelete;
 
     // Tenant / Active Firm & Branch Context
     const { activeFirm, activeBranch } = useSelector((state) => state.firmReducer || {});
@@ -313,14 +323,16 @@ const QuotationList = () => {
                     </div>
 
                     <div className="d-flex align-items-center gap-2 flex-wrap">
-                        <TrashTabFilter
-                            isTrash={isTrash}
-                            onTabChange={(trashState) => {
-                                handlePaginationTabChange(trashState);
-                                setSelectedIds([]);
-                            }}
-                        />
-                        {!isTrash && (
+                        {canDelete && (
+                            <TrashTabFilter
+                                isTrash={isTrash}
+                                onTabChange={(trashState) => {
+                                    handlePaginationTabChange(trashState);
+                                    setSelectedIds([]);
+                                }}
+                            />
+                        )}
+                        {!isTrash && canCreate && (
                             <Button
                                 variant="danger"
                                 size="sm"
@@ -335,14 +347,16 @@ const QuotationList = () => {
                 </Card.Header>
 
                 {/* Bulk Actions Banner */}
-                <BulkActionBar
-                    selectedCount={selectedIds.length}
-                    isTrash={isTrash}
-                    onBulkDelete={handleBulkAction}
-                    onBulkRestore={handleBulkAction}
-                    onClearSelection={() => setSelectedIds([])}
-                    isLoading={bulkDeleteMutation.isPending || bulkRestoreMutation.isPending}
-                />
+                {canDelete && (
+                    <BulkActionBar
+                        selectedCount={selectedIds.length}
+                        isTrash={isTrash}
+                        onBulkDelete={handleBulkAction}
+                        onBulkRestore={handleBulkAction}
+                        onClearSelection={() => setSelectedIds([])}
+                        isLoading={bulkDeleteMutation.isPending || bulkRestoreMutation.isPending}
+                    />
+                )}
 
                 {/* Professional Enterprise Filter Toolbar */}
                 <div className="quotation-toolbar px-4 py-3 bg-white border-bottom">
@@ -828,7 +842,7 @@ const QuotationList = () => {
                                                         <FaUndo size={11} />
                                                         <span>Clear Filters</span>
                                                     </Button>
-                                                ) : !isTrash ? (
+                                                ) : !isTrash && canCreate ? (
                                                     <Button
                                                         variant="danger"
                                                         size="sm"
@@ -872,19 +886,33 @@ const QuotationList = () => {
                                                 </td>
                                                 <td>
                                                     <div className="d-flex align-items-center gap-1.5">
-                                                        <Link
-                                                            to={isApproved ? '#' : `/sales/quotation/${q.id}/edit`}
-                                                            onClick={(e) => {
-                                                                if (isApproved) {
-                                                                    e.preventDefault();
-                                                                    setPreviewQuotation(q);
-                                                                }
-                                                            }}
-                                                            className="quote-number-link fw-bold theme-crimson"
-                                                            title={isApproved ? 'Approved & Locked - Click to Preview PDF' : 'Click to Edit Quotation'}
-                                                        >
-                                                            {qNo}
-                                                        </Link>
+                                                        {isApproved ? (
+                                                            canPrint ? (
+                                                                <Link
+                                                                    to="#"
+                                                                    onClick={(e) => {
+                                                                        e.preventDefault();
+                                                                        setPreviewQuotation(q);
+                                                                    }}
+                                                                    className="quote-number-link fw-bold theme-crimson"
+                                                                    title="Approved & Locked - Click to Preview PDF"
+                                                                >
+                                                                    {qNo}
+                                                                </Link>
+                                                            ) : (
+                                                                <span className="quote-number-link fw-bold theme-crimson">{qNo}</span>
+                                                            )
+                                                        ) : canUpdate ? (
+                                                            <Link
+                                                                to={`/sales/quotation/${q.id}/edit`}
+                                                                className="quote-number-link fw-bold theme-crimson"
+                                                                title="Click to Edit Quotation"
+                                                            >
+                                                                {qNo}
+                                                            </Link>
+                                                        ) : (
+                                                            <span className="quote-number-link fw-bold theme-crimson">{qNo}</span>
+                                                        )}
                                                     </div>
                                                     <div className="d-flex align-items-center gap-1.5 mt-1">
                                                         <span className="badge-rev">
@@ -955,53 +983,61 @@ const QuotationList = () => {
                                                 </td>
                                                 <td className="text-center">
                                                     <div className="btn-group btn-group-sm quotation-actions-group">
-                                                        <OverlayTrigger placement="top" overlay={<Tooltip>Live PDF Preview</Tooltip>}>
-                                                            <Button
-                                                                variant="light"
-                                                                size="sm"
-                                                                className="btn-action-preview"
-                                                                onClick={() => setPreviewQuotation(q)}
-                                                            >
-                                                                <FaEye size={12} className="theme-crimson" />
-                                                            </Button>
-                                                        </OverlayTrigger>
+                                                        {canPrint && (
+                                                            <>
+                                                                <OverlayTrigger placement="top" overlay={<Tooltip>Live PDF Preview</Tooltip>}>
+                                                                    <Button
+                                                                        variant="light"
+                                                                        size="sm"
+                                                                        className="btn-action-preview"
+                                                                        onClick={() => setPreviewQuotation(q)}
+                                                                    >
+                                                                        <FaEye size={12} className="theme-crimson" />
+                                                                    </Button>
+                                                                </OverlayTrigger>
 
-                                                        <OverlayTrigger placement="top" overlay={<Tooltip>Download PDF</Tooltip>}>
-                                                            <Button
-                                                                variant="light"
-                                                                size="sm"
-                                                                className="btn-action-download"
-                                                                onClick={() => downloadPdfMutation.mutate(q.id)}
-                                                                disabled={downloadPdfMutation.isPending}
-                                                            >
-                                                                <FaDownload size={11} className="text-secondary" />
-                                                            </Button>
-                                                        </OverlayTrigger>
+                                                                <OverlayTrigger placement="top" overlay={<Tooltip>Download PDF</Tooltip>}>
+                                                                    <Button
+                                                                        variant="light"
+                                                                        size="sm"
+                                                                        className="btn-action-download"
+                                                                        onClick={() => downloadPdfMutation.mutate(q.id)}
+                                                                        disabled={downloadPdfMutation.isPending}
+                                                                    >
+                                                                        <FaDownload size={11} className="text-secondary" />
+                                                                    </Button>
+                                                                </OverlayTrigger>
+                                                            </>
+                                                        )}
 
                                                         {!isTrash ? (
                                                             <>
-                                                                <OverlayTrigger
-                                                                    placement="top"
-                                                                    overlay={<Tooltip>{isApproved ? 'Quotation Locked (Create Revision)' : 'Edit Quotation'}</Tooltip>}
-                                                                >
-                                                                    <Link
-                                                                        to={`/sales/quotation/${q.id}/edit`}
-                                                                        className="btn btn-light btn-sm btn-action-edit d-flex align-items-center"
+                                                                {canUpdate && (
+                                                                    <OverlayTrigger
+                                                                        placement="top"
+                                                                        overlay={<Tooltip>{isApproved ? 'Quotation Locked (Create Revision)' : 'Edit Quotation'}</Tooltip>}
                                                                     >
-                                                                        <FaEdit size={11} className="text-primary" />
-                                                                    </Link>
-                                                                </OverlayTrigger>
+                                                                        <Link
+                                                                            to={`/sales/quotation/${q.id}/edit`}
+                                                                            className="btn btn-light btn-sm btn-action-edit d-flex align-items-center"
+                                                                        >
+                                                                            <FaEdit size={11} className="text-primary" />
+                                                                        </Link>
+                                                                    </OverlayTrigger>
+                                                                )}
 
-                                                                <TableActionMenu.Trigger
-                                                                    isActive={isActionMenuOpen(q.id)}
-                                                                    id={`action-dropdown-${q.id}`}
-                                                                    className="btn btn-light btn-sm btn-action-more"
-                                                                    onClick={(e) => toggleMenu(q.id, q, e.currentTarget, { isApproved, qNo, qRevNo })}
-                                                                >
-                                                                    ⋮
-                                                                </TableActionMenu.Trigger>
+                                                                {hasQuotationMoreActions && (
+                                                                    <TableActionMenu.Trigger
+                                                                        isActive={isActionMenuOpen(q.id)}
+                                                                        id={`action-dropdown-${q.id}`}
+                                                                        className="btn btn-light btn-sm btn-action-more"
+                                                                        onClick={(e) => toggleMenu(q.id, q, e.currentTarget, { isApproved, qNo, qRevNo })}
+                                                                    >
+                                                                        ⋮
+                                                                    </TableActionMenu.Trigger>
+                                                                )}
                                                             </>
-                                                        ) : (
+                                                        ) : canDelete ? (
                                                             <OverlayTrigger placement="top" overlay={<Tooltip>Restore from Recycle Bin</Tooltip>}>
                                                                 <Button
                                                                     variant="light"
@@ -1012,7 +1048,7 @@ const QuotationList = () => {
                                                                     <FaUndo size={11} className="text-success" />
                                                                 </Button>
                                                             </OverlayTrigger>
-                                                        )}
+                                                        ) : null}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -1057,42 +1093,54 @@ const QuotationList = () => {
             >
                 {(q, { isApproved, qNo, qRevNo }) => (
                     <>
-                        <Dropdown.Item onClick={() => navigateWithBranch(`/sales/quotation/${q.id}/duplicate`, 'Select Branch for Duplicate Offer')}>
-                            <FaCopy className="me-2 text-primary" size={12} /> Duplicate Offer
-                        </Dropdown.Item>
-
-                        <Dropdown.Item onClick={() => navigateWithBranch(`/sales/proforma-invoice/create?quotationId=${q.id}`, 'Select Branch for Proforma Invoice')}>
-                            <FaFileInvoiceDollar className="me-2 text-info" size={12} /> Convert to Proforma Invoice
-                        </Dropdown.Item>
-
-                        {isApproved ? (
-                            <Dropdown.Item
-                                onClick={() => {
-                                    if (window.confirm(`Create formal revision REV-${String(qRevNo + 1).padStart(2, '0')} for Quotation #${qNo}?`)) {
-                                        revisionMutation.mutate({ id: q.id });
-                                    }
-                                }}
-                            >
-                                <FaHistory className="me-2 text-danger" size={12} /> Create Revision (REV-{String(qRevNo + 1).padStart(2, '0')})
-                            </Dropdown.Item>
-                        ) : (
-                            <Dropdown.Item onClick={() => approveMutation.mutate({ id: q.id, approvalStatus: 'APPROVED' })}>
-                                <FaCheck className="me-2 text-success" size={12} /> Admin Approve
+                        {canCreate && (
+                            <Dropdown.Item onClick={() => navigateWithBranch(`/sales/quotation/${q.id}/duplicate`, 'Select Branch for Duplicate Offer')}>
+                                <FaCopy className="me-2 text-primary" size={12} /> Duplicate Offer
                             </Dropdown.Item>
                         )}
 
-                        <Dropdown.Divider />
+                        {canConvertProforma && (
+                            <Dropdown.Item onClick={() => navigateWithBranch(`/sales/proforma-invoice/create?quotationId=${q.id}`, 'Select Branch for Proforma Invoice')}>
+                                <FaFileInvoiceDollar className="me-2 text-info" size={12} /> Convert to Proforma Invoice
+                            </Dropdown.Item>
+                        )}
 
-                        <Dropdown.Item
-                            className="text-danger"
-                            onClick={() => {
-                                if (window.confirm('Move quotation to trash?')) {
-                                    deleteMutation.mutate(q.id);
-                                }
-                            }}
-                        >
-                            <FaTrash className="me-2" size={12} /> Move to Trash
-                        </Dropdown.Item>
+                        {isApproved ? (
+                            canCreate && (
+                                <Dropdown.Item
+                                    onClick={() => {
+                                        if (window.confirm(`Create formal revision REV-${String(qRevNo + 1).padStart(2, '0')} for Quotation #${qNo}?`)) {
+                                            revisionMutation.mutate({ id: q.id });
+                                        }
+                                    }}
+                                >
+                                    <FaHistory className="me-2 text-danger" size={12} /> Create Revision (REV-{String(qRevNo + 1).padStart(2, '0')})
+                                </Dropdown.Item>
+                            )
+                        ) : (
+                            canApprove && (
+                                <Dropdown.Item onClick={() => approveMutation.mutate({ id: q.id, approvalStatus: 'APPROVED' })}>
+                                    <FaCheck className="me-2 text-success" size={12} /> Admin Approve
+                                </Dropdown.Item>
+                            )
+                        )}
+
+                        {canDelete && (
+                            <>
+                                {(canCreate || canConvertProforma || canApprove) && <Dropdown.Divider />}
+
+                                <Dropdown.Item
+                                    className="text-danger"
+                                    onClick={() => {
+                                        if (window.confirm('Move quotation to trash?')) {
+                                            deleteMutation.mutate(q.id);
+                                        }
+                                    }}
+                                >
+                                    <FaTrash className="me-2" size={12} /> Move to Trash
+                                </Dropdown.Item>
+                            </>
+                        )}
                     </>
                 )}
             </TableActionMenu.Overlay>

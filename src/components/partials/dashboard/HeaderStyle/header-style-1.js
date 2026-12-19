@@ -32,6 +32,7 @@ import shapes4 from '../../../../assets/images/shapes/04.png'
 import shapes5 from '../../../../assets/images/shapes/05.png'
 // logo
 import Logo from '../../components/logo'
+import { APP_NAME } from '../../../../config/branding'
 
 const HeaderStyle1 = memo(() => {
     // const[show, setShow] = useState(true)
@@ -46,7 +47,7 @@ const HeaderStyle1 = memo(() => {
                         <Navbar.Brand as="div" className="col-lg-2 col-lg-3 ">
                             <Link to="/dashboard" className="d-flex">
                                 <Logo color={true} />
-                                <h4 className="logo-title">Hope UI</h4>
+                                <h4 className="logo-title">{APP_NAME}</h4>
                             </Link>
                         </Navbar.Brand>
                         <HorizontalNav />
@@ -237,10 +238,10 @@ const HeaderStyle1 = memo(() => {
                                         </div>
                                     </Dropdown.Toggle>
                                     <Dropdown.Menu as="ul" className="dropdown-menu-end">
-                                        <Dropdown.Item href="https://templates.iqonic.design/hope-ui/react/build/dashboard/app/user-profile">Profile</Dropdown.Item>
-                                        <Dropdown.Item href="https://templates.iqonic.design/hope-ui/react/build/dashboard/app/user-privacy-setting">Privacy Setting</Dropdown.Item>
+                                        <Dropdown.Item as={Link} to="/dashboard/app/user-profile">Profile</Dropdown.Item>
+                                        <Dropdown.Item as={Link} to="/dashboard/app/user-privacy-setting">Privacy Setting</Dropdown.Item>
                                         <Dropdown.Divider />
-                                        <Dropdown.Item href="https://templates.iqonic.design/hope-ui/react/build/auth/sign-in">Logout</Dropdown.Item>
+                                        <Dropdown.Item as={Link} to="/auth/sign-in">Logout</Dropdown.Item>
                                     </Dropdown.Menu>
                                 </Dropdown>
                       

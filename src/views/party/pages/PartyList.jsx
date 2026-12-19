@@ -23,6 +23,7 @@ import moment from 'moment';
 import { useListPagination, useRowSelection } from '../../../hooks/useListManager';
 import useTrashActions from '../../../hooks/useTrashActions';
 import TableActionMenu, { useTableActionMenu } from '../../../components/common/TableActionMenu';
+import { usePermission } from '../../../hooks/usePermission';
 
 // Modern unified ERP table styling for 60fps/120fps GPU performance
 import '../../invoice/pages/invoice-list-modern.scss';
@@ -54,6 +55,10 @@ const formatDate = (dateStr) => {
 };
 
 const PartyList = () => {
+    const { can } = usePermission();
+    const canCreate = can('parties', 'create');
+    const canUpdate = can('parties', 'update');
+    const canDelete = can('parties', 'delete');
     // 1. Trash Actions Hook
     const {
         confirmSoftDelete,
@@ -308,12 +313,14 @@ const PartyList = () => {
                             </div>
 
                             <div className="d-flex align-items-center gap-2.5 flex-wrap">
-                                <TrashTabFilter
-                                    isTrash={isTrash}
-                                    onTabChange={handleTabChange}
-                                    trashLabel="Recycle Bin"
-                                />
-                                {!isTrash && (
+                                {canDelete && (
+                                    <TrashTabFilter
+                                        isTrash={isTrash}
+                                        onTabChange={handleTabChange}
+                                        trashLabel="Recycle Bin"
+                                    />
+                                )}
+                                {!isTrash && canCreate && (
                                     <Button
                                         as={Link}
                                         to="/parties/create"
@@ -329,23 +336,25 @@ const PartyList = () => {
                         </Card.Header>
 
                         {/* Bulk Action Bar */}
-                        <BulkActionBar
-                            selectedCount={selectedCount}
-                            isTrash={isTrash}
-                            onBulkDelete={() => confirmBulkSoftDelete(selectedCount, () => {
-                                bulkDeleteParties({ ids: selectedIds, isPermanentDelete: false });
-                                handleDeselectAll();
-                            })}
-                            onBulkRestore={() => confirmBulkRestore(selectedCount, () => {
-                                bulkRestoreParties({ ids: selectedIds });
-                                handleDeselectAll();
-                            })}
-                            onBulkPermanentDelete={() => confirmBulkPermanentDelete(selectedCount, () => {
-                                bulkDeleteParties({ ids: selectedIds, isPermanentDelete: true });
-                                handleDeselectAll();
-                            })}
-                            onDeselectAll={handleDeselectAll}
-                        />
+                        {canDelete && (
+                            <BulkActionBar
+                                selectedCount={selectedCount}
+                                isTrash={isTrash}
+                                onBulkDelete={() => confirmBulkSoftDelete(selectedCount, () => {
+                                    bulkDeleteParties({ ids: selectedIds, isPermanentDelete: false });
+                                    handleDeselectAll();
+                                })}
+                                onBulkRestore={() => confirmBulkRestore(selectedCount, () => {
+                                    bulkRestoreParties({ ids: selectedIds });
+                                    handleDeselectAll();
+                                })}
+                                onBulkPermanentDelete={() => confirmBulkPermanentDelete(selectedCount, () => {
+                                    bulkDeleteParties({ ids: selectedIds, isPermanentDelete: true });
+                                    handleDeselectAll();
+                                })}
+                                onDeselectAll={handleDeselectAll}
+                            />
+                        )}
 
                         <Card.Body className="px-0">
                             {/* Loader Indicator for background refetches */}
@@ -909,7 +918,7 @@ const PartyList = () => {
                                                                             onClick={(e) => toggleMenu(party.id, party, e.currentTarget)}
                                                                         />
                                                                     </>
-                                                                ) : (
+                                                                ) : canDelete ? (
                                                                     <div className="d-flex align-items-center gap-1">
                                                                         <Button
                                                                             variant="outline-success"
@@ -930,7 +939,7 @@ const PartyList = () => {
                                                                             <FaExclamationTriangle size={10} />
                                                                         </Button>
                                                                     </div>
-                                                                )}
+                                                                ) : null}
                                                             </div>
                                                         </td>
                                                     </tr>
@@ -999,25 +1008,31 @@ const PartyList = () => {
                             <span>View Account Ledger</span>
                         </Dropdown.Item>
 
-                        <Dropdown.Item
-                            as={Link}
-                            to={`/parties/${party.id}/edit`}
-                            className="d-flex align-items-center gap-2"
-                        >
-                            <FaPen size={12} className="text-muted" />
-                            <span>Edit Party</span>
-                        </Dropdown.Item>
+                        {canUpdate && (
+                            <Dropdown.Item
+                                as={Link}
+                                to={`/parties/${party.id}/edit`}
+                                className="d-flex align-items-center gap-2"
+                            >
+                                <FaPen size={12} className="text-muted" />
+                                <span>Edit Party</span>
+                            </Dropdown.Item>
+                        )}
 
-                        <Dropdown.Divider className="my-1" />
+                        {canDelete && (
+                            <>
+                                <Dropdown.Divider className="my-1" />
 
-                        <Dropdown.Item
-                            className="d-flex align-items-center gap-2 text-danger"
-                            disabled={isDeleting}
-                            onClick={() => confirmSoftDelete(party.displayName || party.legalName || party.partyCode, () => deleteParty({ id: party.id, isPermanentDelete: false }))}
-                        >
-                            <FaTrash size={12} />
-                            <span>Move to Bin</span>
-                        </Dropdown.Item>
+                                <Dropdown.Item
+                                    className="d-flex align-items-center gap-2 text-danger"
+                                    disabled={isDeleting}
+                                    onClick={() => confirmSoftDelete(party.displayName || party.legalName || party.partyCode, () => deleteParty({ id: party.id, isPermanentDelete: false }))}
+                                >
+                                    <FaTrash size={12} />
+                                    <span>Move to Bin</span>
+                                </Dropdown.Item>
+                            </>
+                        )}
                     </>
                 )}
             </TableActionMenu.Overlay>

@@ -3,6 +3,7 @@ import { Row, Col, Form, Card } from 'react-bootstrap';
 import { usePaymentMode } from '../../../dashboard/hooks/api.hooks';
 import { FaMoneyBillWave, FaReceipt } from 'react-icons/fa';
 import { numberToIndianRupeesWords } from '../../../../utilities/numberToWords';
+import { selectOnFocusProps } from '../../../../utilities/formHelpers';
 
 /**
  * Reusable Banking & Transaction Info Form Component for Payments
@@ -95,6 +96,7 @@ const PaymentBankingFields = ({
                                 isInvalid={!!errors.totalAmount}
                                 disabled={disabled}
                                 onWheel={(e) => e.target.blur()}
+                                {...selectOnFocusProps}
                                 {...register('totalAmount')}
                                 className="font-monospace fw-bold"
                             />

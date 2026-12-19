@@ -29,9 +29,14 @@ import FirmDetailsModal from './components/FirmDetailsModal';
 import TrashTabFilter from '../../components/trash/TrashTabFilter';
 import useListManager from '../../hooks/useListManager';
 import useTrashActions from '../../hooks/useTrashActions';
+import { usePermission } from '../../hooks/usePermission';
 import './FirmList.css';
 
 const FirmList = () => {
+    const { can } = usePermission();
+    const canCreate = can('firms', 'create');
+    const canUpdate = can('firms', 'update');
+    const canDelete = can('firms', 'delete');
     // 1. Trash Actions Hook
     const {
         confirmSoftDelete,
@@ -273,14 +278,16 @@ const FirmList = () => {
 
                             <div className="d-flex align-items-center gap-3 flex-wrap">
                                 {/* Recycle Bin / Active Records Filter */}
-                                <TrashTabFilter
-                                    isTrash={isTrash}
-                                    onTabChange={handleTabChange}
-                                    activeLabel="Active Firms"
-                                    trashLabel="Recycle Bin"
-                                />
+                                {canDelete && (
+                                    <TrashTabFilter
+                                        isTrash={isTrash}
+                                        onTabChange={handleTabChange}
+                                        activeLabel="Active Firms"
+                                        trashLabel="Recycle Bin"
+                                    />
+                                )}
 
-                                {!isTrash && (
+                                {!isTrash && canCreate && (
                                     <Link to="/firms/create">
                                         <Button
                                             variant="primary"
@@ -539,39 +546,41 @@ const FirmList = () => {
                                                         {/* Actions Column */}
                                                         <td className="text-center pe-4">
                                                             {isTrash ? (
-                                                                <div className="d-flex align-items-center justify-content-center gap-1.5">
-                                                                    {/* Restore Firm */}
-                                                                    <OverlayTrigger
-                                                                        placement="top"
-                                                                        overlay={<Tooltip>Restore Firm to Active</Tooltip>}
-                                                                    >
-                                                                        <Button
-                                                                            variant="outline-success"
-                                                                            size="sm"
-                                                                            className="firm-action-btn"
-                                                                            disabled={restoreFirmIsPending}
-                                                                            onClick={() => handleRestore(item)}
+                                                                canDelete ? (
+                                                                    <div className="d-flex align-items-center justify-content-center gap-1.5">
+                                                                        {/* Restore Firm */}
+                                                                        <OverlayTrigger
+                                                                            placement="top"
+                                                                            overlay={<Tooltip>Restore Firm to Active</Tooltip>}
                                                                         >
-                                                                            <FaUndo size={11} />
-                                                                        </Button>
-                                                                    </OverlayTrigger>
+                                                                            <Button
+                                                                                variant="outline-success"
+                                                                                size="sm"
+                                                                                className="firm-action-btn"
+                                                                                disabled={restoreFirmIsPending}
+                                                                                onClick={() => handleRestore(item)}
+                                                                            >
+                                                                                <FaUndo size={11} />
+                                                                            </Button>
+                                                                        </OverlayTrigger>
 
-                                                                    {/* Permanent Delete */}
-                                                                    <OverlayTrigger
-                                                                        placement="top"
-                                                                        overlay={<Tooltip>Permanently Delete Firm</Tooltip>}
-                                                                    >
-                                                                        <Button
-                                                                            variant="outline-danger"
-                                                                            size="sm"
-                                                                            className="firm-action-btn"
-                                                                            disabled={deleteFirmIsPending}
-                                                                            onClick={() => handlePermanentDelete(item)}
+                                                                        {/* Permanent Delete */}
+                                                                        <OverlayTrigger
+                                                                            placement="top"
+                                                                            overlay={<Tooltip>Permanently Delete Firm</Tooltip>}
                                                                         >
-                                                                            <FaTrash size={11} />
-                                                                        </Button>
-                                                                    </OverlayTrigger>
-                                                                </div>
+                                                                            <Button
+                                                                                variant="outline-danger"
+                                                                                size="sm"
+                                                                                className="firm-action-btn"
+                                                                                disabled={deleteFirmIsPending}
+                                                                                onClick={() => handlePermanentDelete(item)}
+                                                                            >
+                                                                                <FaTrash size={11} />
+                                                                            </Button>
+                                                                        </OverlayTrigger>
+                                                                    </div>
+                                                                ) : null
                                                             ) : (
                                                                 <div className="d-flex align-items-center justify-content-center gap-1">
                                                                     {/* Quick View Details */}
@@ -590,36 +599,40 @@ const FirmList = () => {
                                                                     </OverlayTrigger>
 
                                                                     {/* Edit Firm */}
-                                                                    <OverlayTrigger
-                                                                        placement="top"
-                                                                        overlay={<Tooltip>Edit Firm Profile</Tooltip>}
-                                                                    >
-                                                                        <Link to={`/firms/${fId}/edit`}>
-                                                                            <Button
-                                                                                variant="outline-success"
-                                                                                size="sm"
-                                                                                className="firm-action-btn"
-                                                                            >
-                                                                                <FaPen size={11} />
-                                                                            </Button>
-                                                                        </Link>
-                                                                    </OverlayTrigger>
+                                                                    {canUpdate && (
+                                                                        <OverlayTrigger
+                                                                            placement="top"
+                                                                            overlay={<Tooltip>Edit Firm Profile</Tooltip>}
+                                                                        >
+                                                                            <Link to={`/firms/${fId}/edit`}>
+                                                                                <Button
+                                                                                    variant="outline-success"
+                                                                                    size="sm"
+                                                                                    className="firm-action-btn"
+                                                                                >
+                                                                                    <FaPen size={11} />
+                                                                                </Button>
+                                                                            </Link>
+                                                                        </OverlayTrigger>
+                                                                    )}
 
                                                                     {/* Soft Delete Firm (Move to Bin) */}
-                                                                    <OverlayTrigger
-                                                                        placement="top"
-                                                                        overlay={<Tooltip>Move to Recycle Bin</Tooltip>}
-                                                                    >
-                                                                        <Button
-                                                                            variant="outline-danger"
-                                                                            size="sm"
-                                                                            className="firm-action-btn"
-                                                                            disabled={deleteFirmIsPending}
-                                                                            onClick={() => handleSoftDelete(item)}
+                                                                    {canDelete && (
+                                                                        <OverlayTrigger
+                                                                            placement="top"
+                                                                            overlay={<Tooltip>Move to Recycle Bin</Tooltip>}
                                                                         >
-                                                                            <FaTrash size={11} />
-                                                                        </Button>
-                                                                    </OverlayTrigger>
+                                                                            <Button
+                                                                                variant="outline-danger"
+                                                                                size="sm"
+                                                                                className="firm-action-btn"
+                                                                                disabled={deleteFirmIsPending}
+                                                                                onClick={() => handleSoftDelete(item)}
+                                                                            >
+                                                                                <FaTrash size={11} />
+                                                                            </Button>
+                                                                        </OverlayTrigger>
+                                                                    )}
                                                                 </div>
                                                             )}
                                                         </td>
