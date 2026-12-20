@@ -1,9 +1,27 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { Row, Col, Table, Button, Form, InputGroup, OverlayTrigger, Tooltip, Badge, Image, FormCheck, Dropdown } from 'react-bootstrap';
+import { Row, Col, Table, Button, Form, Badge, FormCheck, Dropdown } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import Card from '../../../components/Card';
-import { FaPen, FaTrash, FaEye, FaPlus, FaSearch, FaTimes, FaSort, FaSortAlphaUpAlt, FaSortAlphaDownAlt, FaPhoneAlt, FaEnvelope, FaCopy, FaCheck, FaUndo, FaExclamationTriangle, FaSyncAlt, FaBookOpen, FaUsers } from 'react-icons/fa';
-import PageLoader from '../../../components/PageLoader';
+import {
+    FaPen,
+    FaTrash,
+    FaEye,
+    FaPlus,
+    FaSearch,
+    FaTimes,
+    FaSort,
+    FaSortAlphaUpAlt,
+    FaSortAlphaDownAlt,
+    FaPhoneAlt,
+    FaEnvelope,
+    FaCopy,
+    FaCheck,
+    FaUndo,
+    FaExclamationTriangle,
+    FaSyncAlt,
+    FaBookOpen,
+    FaUsers
+} from 'react-icons/fa';
 import PaginationBar from '../../../components/PaginationBar';
 import {
     useBulkDeleteParties,
@@ -20,7 +38,7 @@ import TrashTabFilter from '../../../components/trash/TrashTabFilter';
 import BulkActionBar from '../../../components/trash/BulkActionBar';
 import { toast } from 'react-toastify';
 import moment from 'moment';
-import { useListPagination, useRowSelection } from '../../../hooks/useListManager';
+import { useListPagination, useRowSelection, usePageClamping } from '../../../hooks/useListManager';
 import useTrashActions from '../../../hooks/useTrashActions';
 import TableActionMenu, { useTableActionMenu } from '../../../components/common/TableActionMenu';
 import { usePermission } from '../../../hooks/usePermission';
@@ -41,14 +59,14 @@ const getPartyInitials = (party) => {
 };
 
 /**
- * Format date string safely to DD/MM/YYYY, hh:mm A
+ * Format date string safely to DD MMM YYYY, hh:mm A
  */
 const formatDate = (dateStr) => {
     if (!dateStr) return '—';
     try {
         const m = moment(dateStr);
         if (!m.isValid()) return '—';
-        return m.format('DD/MM/YYYY, hh:mm A');
+        return m.format('DD MMM YYYY, hh:mm A');
     } catch {
         return '—';
     }
@@ -59,6 +77,7 @@ const PartyList = () => {
     const canCreate = can('parties', 'create');
     const canUpdate = can('parties', 'update');
     const canDelete = can('parties', 'delete');
+
     // 1. Trash Actions Hook
     const {
         confirmSoftDelete,
@@ -81,7 +100,7 @@ const PartyList = () => {
     // Copy indicator state for table row cells
     const [copiedKey, setCopiedKey] = useState(null);
 
-    // 3. Pagination & Search Hook
+    // 3. Pagination & Search Manager Hook (Synchronized with URL query string)
     const {
         page,
         setPage,
@@ -93,7 +112,6 @@ const PartyList = () => {
         clearSearch: handleClearSearch,
         isTrash,
         handlePageChange,
-        handlePageSizeChange,
         handleTabChange: handlePaginationTabChange
     } = useListPagination({
         initialPageSize: 10
@@ -136,10 +154,10 @@ const PartyList = () => {
     const isFetching = isPartiesFetching || isPaginationFetching;
     const isLoading = isPartiesLoading || isPaginationLoading;
 
-    const handleRefresh = () => {
+    const handleRefresh = useCallback(() => {
         refetchParties();
         refetchPagination();
-    };
+    }, [refetchParties, refetchPagination]);
 
     const { mutate: deleteParty, isPending: isDeleting } = useDeleteParty();
     const { mutate: restoreParty } = useRestoreParty();
@@ -148,17 +166,25 @@ const PartyList = () => {
 
     const { total = 0, totalPages = 1, pageStart = 0, pageEnd = 0 } = pagination;
 
-    // Handle column sorting
-    const handleSort = (key) => {
+    // Auto-clamping: if current page exceeds totalPages (e.g. after deletions)
+    usePageClamping({
+        page,
+        setPage,
+        totalPages,
+        isLoading: isPaginationLoading
+    });
+
+    // Column sorting
+    const handleSort = useCallback((key) => {
         setSortConfig((prev) => {
             if (prev.key === key) {
                 return { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' };
             }
             return { key, direction: 'asc' };
         });
-    };
+    }, []);
 
-    const renderSortIcon = (key) => {
+    const renderSortIcon = useCallback((key) => {
         if (sortConfig.key === key) {
             return sortConfig.direction === 'asc' ? (
                 <FaSortAlphaUpAlt className="text-primary ms-1" size={10} />
@@ -167,13 +193,12 @@ const PartyList = () => {
             );
         }
         return <FaSort className="text-muted ms-1 opacity-25" size={10} />;
-    };
+    }, [sortConfig]);
 
     // Client-side sorted and filtered data fallback
     const displayData = useMemo(() => {
         let items = [...parties];
 
-        // Search filtering
         if (searchTerm.trim()) {
             const term = searchTerm.toLowerCase();
             items = items.filter((p) => {
@@ -201,18 +226,15 @@ const PartyList = () => {
             });
         }
 
-        // Status filter
         if (statusFilter) {
             items = items.filter((p) => (p.status || '').toUpperCase() === statusFilter.toUpperCase());
         }
 
-        // GST filter
         if (gstFilter !== '') {
             const isGst = gstFilter === 'true';
             items = items.filter((p) => Boolean(p.gstRegistered) === isGst);
         }
 
-        // Sorting
         if (sortConfig.key) {
             items.sort((a, b) => {
                 let aVal = a[sortConfig.key] ?? '';
@@ -222,7 +244,7 @@ const PartyList = () => {
                     return sortConfig.direction === 'asc' ? aVal - bVal : bVal - aVal;
                 }
 
-                if (sortConfig.key === 'createdAt' || sortConfig.key === 'updatedAt') {
+                if (sortConfig.key === 'createdAt' || sortConfig.key === 'updatedAt' || sortConfig.key === 'deletedAt') {
                     const dateA = new Date(aVal).getTime() || 0;
                     const dateB = new Date(bVal).getTime() || 0;
                     return sortConfig.direction === 'asc' ? dateA - dateB : dateB - dateA;
@@ -259,30 +281,41 @@ const PartyList = () => {
         handleDeselectAll();
     }, [handlePaginationTabChange, handleDeselectAll]);
 
+    const handleStatusChange = useCallback((nextStatus) => {
+        setStatusFilter(nextStatus);
+        setPage(1);
+        handleDeselectAll();
+    }, [setPage, handleDeselectAll]);
+
+    const handleGstFilterChange = useCallback((nextGst) => {
+        setGstFilter(nextGst);
+        setPage(1);
+        handleDeselectAll();
+    }, [setPage, handleDeselectAll]);
+
     // Handle Quick View Drawer
-    const handleQuickView = (party) => {
+    const handleQuickView = useCallback((party) => {
         setSelectedParty(party);
         setDrawerOpen(true);
-    };
-
-
+    }, []);
 
     // Copy to clipboard helper for table cells
-    const handleCopy = (text, keyName, label) => {
+    const handleCopy = useCallback((text, keyName, label) => {
         if (!text) return;
-        navigator.clipboard.writeText(text);
+        navigator.clipboard?.writeText(text);
         setCopiedKey(keyName);
         toast.info(`${label} copied!`, { autoClose: 1500 });
         setTimeout(() => setCopiedKey(null), 2000);
-    };
+    }, []);
 
     // Clear all filters
-    const handleClearFilters = () => {
+    const handleClearFilters = useCallback(() => {
         handleClearSearch();
         setStatusFilter('');
         setGstFilter('');
         setPage(1);
-    };
+        handleDeselectAll();
+    }, [handleClearSearch, setPage, handleDeselectAll]);
 
     const hasActiveFilters = Boolean(searchTerm || statusFilter || gstFilter !== '');
 
@@ -357,10 +390,7 @@ const PartyList = () => {
                         )}
 
                         <Card.Body className="px-0">
-                            {/* Loader Indicator for background refetches */}
-                            <PageLoader loading={isPartiesFetching && !isLoading} />
-
-                            {/* 2. Modern Filter Ribbon */}
+                            {/* 2. Controls & Filter Toolbar (Aligned with InvoiceList) */}
                             <div className="px-4 py-3 bg-white border-bottom">
                                 <div className="d-flex justify-content-between align-items-center flex-wrap gap-2.5">
                                     {/* Left Side: Modern Segmented Status Tabs */}
@@ -369,21 +399,21 @@ const PartyList = () => {
                                             <button
                                                 type="button"
                                                 className={`status-tab-btn ${!statusFilter ? 'active' : ''}`}
-                                                onClick={() => { setStatusFilter(''); setPage(1); }}
+                                                onClick={() => handleStatusChange('')}
                                             >
                                                 All
                                             </button>
                                             <button
                                                 type="button"
                                                 className={`status-tab-btn ${statusFilter === 'ACTIVE' ? 'active' : ''}`}
-                                                onClick={() => { setStatusFilter('ACTIVE'); setPage(1); }}
+                                                onClick={() => handleStatusChange('ACTIVE')}
                                             >
                                                 Active
                                             </button>
                                             <button
                                                 type="button"
                                                 className={`status-tab-btn ${statusFilter === 'INACTIVE' ? 'active' : ''}`}
-                                                onClick={() => { setStatusFilter('INACTIVE'); setPage(1); }}
+                                                onClick={() => handleStatusChange('INACTIVE')}
                                             >
                                                 Inactive
                                             </button>
@@ -395,69 +425,67 @@ const PartyList = () => {
                                         </div>
                                     )}
 
-                                    {/* Right Side: Search & Filter Controls Group */}
+                                    {/* Right Side: Unified Search, GST Filter & Refresh Controls */}
                                     <div className="d-flex align-items-center flex-wrap gap-2">
-                                        {/* Search Input */}
-                                        <InputGroup size="sm" style={{ width: '250px' }} className="shadow-none">
-                                            <InputGroup.Text className="bg-white border-end-0 text-muted ps-2.5 pe-1" style={{ borderTopLeftRadius: '7px', borderBottomLeftRadius: '7px', height: '33px' }}>
-                                                <FaSearch size={11} />
-                                            </InputGroup.Text>
-                                            <Form.Control
+                                        <div className="invoice-search-wrapper">
+                                            <FaSearch size={11} className="search-leading-icon" />
+                                            <input
                                                 type="text"
-                                                placeholder="Search parties..."
+                                                className="invoice-search-input"
+                                                placeholder="Search code, name, GSTIN..."
                                                 value={searchTerm}
                                                 onChange={handleSearch}
-                                                className="border-start-0 ps-1"
-                                                style={{ borderTopRightRadius: searchTerm ? '0' : '7px', borderBottomRightRadius: searchTerm ? '0' : '7px', height: '33px', fontSize: '0.82rem' }}
+                                                aria-label="Search parties"
                                             />
                                             {searchTerm && (
-                                                <Button
-                                                    variant="outline-secondary"
-                                                    className="border-start-0 bg-white text-muted px-2"
-                                                    style={{ borderTopRightRadius: '7px', borderBottomRightRadius: '7px', height: '33px' }}
-                                                    onClick={handleClearSearch}
+                                                <button
+                                                    type="button"
+                                                    className="search-clear-btn"
+                                                    onMouseDown={(e) => e.preventDefault()}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleClearSearch();
+                                                    }}
+                                                    title="Clear search"
+                                                    aria-label="Clear search"
                                                 >
-                                                    <FaTimes size={10} />
-                                                </Button>
+                                                    <FaTimes size={9} />
+                                                </button>
                                             )}
-                                        </InputGroup>
+                                        </div>
 
-                                        {/* GST Filter */}
-                                        <Dropdown>
-                                            <Dropdown.Toggle
-                                                size="sm"
-                                                variant="light"
-                                                className={`border d-flex align-items-center gap-1.5 shadow-none ${gstFilter !== '' ? 'border-primary text-primary fw-semibold bg-soft-primary' : 'text-secondary bg-white'}`}
-                                                style={{ fontSize: '0.82rem', borderRadius: '7px', height: '33px' }}
-                                            >
-                                                <span>{gstFilter === 'true' ? 'GST Registered' : gstFilter === 'false' ? 'Unregistered' : 'All GST'}</span>
-                                            </Dropdown.Toggle>
-                                            <Dropdown.Menu className="shadow-lg border-0 py-1" style={{ minWidth: '160px', zIndex: 1060 }}>
-                                                <Dropdown.Item active={gstFilter === ''} onClick={() => { setGstFilter(''); setPage(1); }}>
-                                                    All GST
-                                                </Dropdown.Item>
-                                                <Dropdown.Item active={gstFilter === 'true'} onClick={() => { setGstFilter('true'); setPage(1); }}>
-                                                    Registered
-                                                </Dropdown.Item>
-                                                <Dropdown.Item active={gstFilter === 'false'} onClick={() => { setGstFilter('false'); setPage(1); }}>
-                                                    Unregistered
-                                                </Dropdown.Item>
-                                            </Dropdown.Menu>
-                                        </Dropdown>
+                                        {/* GST Filter (Native select - zero Popper DOM churn) */}
+                                        <Form.Select
+                                            size="sm"
+                                            aria-label="Filter by GST registration"
+                                            value={gstFilter}
+                                            onChange={(e) => handleGstFilterChange(e.target.value)}
+                                            className={`shadow-none ${gstFilter !== '' ? 'border-primary text-primary fw-semibold bg-soft-primary' : 'border text-secondary bg-white'}`}
+                                            style={{
+                                                width: 'auto',
+                                                minWidth: '132px',
+                                                height: '34px',
+                                                borderRadius: '8px',
+                                                fontSize: '0.82rem',
+                                                paddingRight: '1.8rem'
+                                            }}
+                                        >
+                                            <option value="">All GST</option>
+                                            <option value="true">GST Registered</option>
+                                            <option value="false">Unregistered</option>
+                                        </Form.Select>
 
-                                        {/* Refresh Button */}
-                                        <OverlayTrigger placement="top" overlay={<Tooltip id="tooltip-refresh-parties">Refresh parties</Tooltip>}>
-                                            <button
-                                                type="button"
-                                                className={`btn-filter-refresh ${isFetching ? 'is-refreshing' : ''}`}
-                                                onClick={handleRefresh}
-                                                disabled={isFetching}
-                                                aria-label="Refresh parties"
-                                                title="Refresh parties"
-                                            >
-                                                <FaSyncAlt size={14} />
-                                            </button>
-                                        </OverlayTrigger>
+                                        {/* Refresh Button (Zero OverlayTrigger/Popper portal overhead) */}
+                                        <button
+                                            type="button"
+                                            className={`btn-filter-refresh ${isFetching ? 'is-refreshing' : ''}`}
+                                            onClick={handleRefresh}
+                                            disabled={isFetching}
+                                            aria-label="Refresh parties"
+                                            title="Refresh parties"
+                                        >
+                                            <FaSyncAlt size={13} />
+                                        </button>
 
                                         {/* Reset Filters */}
                                         {hasActiveFilters && (
@@ -466,7 +494,7 @@ const PartyList = () => {
                                                 size="sm"
                                                 onClick={handleClearFilters}
                                                 className="d-flex align-items-center gap-1.5 px-2.5 shadow-none"
-                                                style={{ height: '33px', borderRadius: '7px', fontSize: '0.8rem' }}
+                                                style={{ height: '34px', borderRadius: '8px', fontSize: '0.8rem' }}
                                                 title="Reset all filters"
                                             >
                                                 <FaUndo size={10} />
@@ -477,9 +505,9 @@ const PartyList = () => {
                                 </div>
                             </div>
 
-                            {/* 3. Table Content with Modern Isolated-Row GPU Styling (Zero CPU spike on hover) */}
+                            {/* 3. Table Content (Aligned with InvoiceList) */}
                             <div
-                                className={`invoice-table-wrapper table-responsive position-relative ${isFetching && !isLoading ? 'is-fetching-data' : ''}`}
+                                className={`invoice-table-wrapper table-responsive ${isFetching && !isLoading ? 'is-fetching-data' : ''}`}
                                 {...tableWrapperProps}
                             >
                                 {isFetching && !isLoading && (
@@ -490,7 +518,7 @@ const PartyList = () => {
                                 <Table id="party-list-table" className="invoice-modern-table align-middle mb-0" hover role="grid">
                                     <thead>
                                         <tr style={{ fontSize: '0.74rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                                            <th style={{ width: '40px' }} className="text-center">
+                                            <th className="text-center" style={{ width: '40px', minWidth: '40px', padding: '0.65rem 0.4rem' }}>
                                                 <FormCheck
                                                     type="checkbox"
                                                     checked={isAllSelected}
@@ -501,153 +529,147 @@ const PartyList = () => {
                                                 />
                                             </th>
                                             <th
-                                                className="text-center cursor-pointer user-select-none py-2"
-                                                style={{ width: '48px', minWidth: '48px', maxWidth: '52px', padding: '0.45rem 0.3rem' }}
+                                                className="text-center cursor-pointer user-select-none"
+                                                style={{ width: '55px', minWidth: '55px', padding: '0.65rem 0.4rem' }}
                                                 onClick={() => handleSort('id')}
                                             >
                                                 #ID {renderSortIcon('id')}
                                             </th>
                                             <th
-                                                className="text-center user-select-none py-2"
-                                                style={{ width: '55px', minWidth: '55px', padding: '0.45rem 0.3rem' }}
+                                                className="text-center user-select-none"
+                                                style={{ width: '55px', minWidth: '55px', padding: '0.65rem 0.4rem' }}
                                             >
                                                 Logo
                                             </th>
                                             <th
-                                                className="cursor-pointer user-select-none py-2"
-                                                style={{ width: '100px', minWidth: '100px', padding: '0.45rem 0.5rem' }}
+                                                className="cursor-pointer user-select-none"
+                                                style={{ minWidth: '110px', padding: '0.65rem 0.6rem' }}
                                                 onClick={() => handleSort('partyCode')}
                                             >
                                                 Party Code {renderSortIcon('partyCode')}
                                             </th>
                                             <th
-                                                className="cursor-pointer user-select-none py-2"
-                                                style={{ minWidth: '190px', padding: '0.45rem 0.5rem' }}
+                                                className="cursor-pointer user-select-none"
+                                                style={{ minWidth: '190px', padding: '0.65rem 0.6rem' }}
                                                 onClick={() => handleSort('displayName')}
                                             >
                                                 Party Name {renderSortIcon('displayName')}
                                             </th>
-                                            <th className="py-2" style={{ minWidth: '150px', padding: '0.45rem 0.5rem' }}>
+                                            <th style={{ minWidth: '155px', padding: '0.65rem 0.6rem' }}>
                                                 Contact
                                             </th>
                                             <th
-                                                className="cursor-pointer user-select-none py-2"
-                                                style={{ minWidth: '140px', padding: '0.45rem 0.5rem' }}
+                                                className="cursor-pointer user-select-none"
+                                                style={{ minWidth: '145px', padding: '0.65rem 0.6rem' }}
                                                 onClick={() => handleSort('gstin')}
                                             >
                                                 GST No. {renderSortIcon('gstin')}
                                             </th>
-                                            <th className="py-2" style={{ minWidth: '110px', padding: '0.45rem 0.5rem' }}>
+                                            <th style={{ minWidth: '115px', padding: '0.65rem 0.6rem' }}>
                                                 PAN
                                             </th>
                                             <th
-                                                className="text-center cursor-pointer user-select-none py-2"
-                                                style={{ width: '90px', minWidth: '90px', padding: '0.45rem 0.5rem' }}
+                                                className="text-center cursor-pointer user-select-none"
+                                                style={{ width: '95px', minWidth: '95px', padding: '0.65rem 0.6rem' }}
                                                 onClick={() => handleSort('status')}
                                             >
                                                 Status {renderSortIcon('status')}
                                             </th>
                                             <th
-                                                className="cursor-pointer user-select-none py-2"
-                                                style={{ minWidth: '120px', padding: '0.45rem 0.5rem' }}
+                                                className="cursor-pointer user-select-none"
+                                                style={{ minWidth: '115px', padding: '0.65rem 0.6rem' }}
                                                 onClick={() => handleSort('createdBy')}
                                             >
                                                 Added By {renderSortIcon('createdBy')}
                                             </th>
                                             {isTrash ? (
                                                 <>
-                                                    <th className="py-2" style={{ minWidth: '130px', padding: '0.45rem 0.5rem' }}>
-                                                        Deleted Date
+                                                    <th
+                                                        className="cursor-pointer user-select-none"
+                                                        style={{ minWidth: '140px', padding: '0.65rem 0.6rem' }}
+                                                        onClick={() => handleSort('deletedAt')}
+                                                    >
+                                                        Deleted Date {renderSortIcon('deletedAt')}
                                                     </th>
-                                                    <th className="py-2" style={{ minWidth: '120px', padding: '0.45rem 0.5rem' }}>
-                                                        Deleted By
+                                                    <th
+                                                        className="cursor-pointer user-select-none"
+                                                        style={{ minWidth: '120px', padding: '0.65rem 0.6rem' }}
+                                                        onClick={() => handleSort('deletedBy')}
+                                                    >
+                                                        Deleted By {renderSortIcon('deletedBy')}
                                                     </th>
                                                 </>
                                             ) : (
                                                 <th
-                                                    className="cursor-pointer user-select-none py-2"
-                                                    style={{ minWidth: '165px', padding: '0.45rem 0.5rem' }}
+                                                    className="cursor-pointer user-select-none"
+                                                    style={{ minWidth: '150px', padding: '0.65rem 0.6rem' }}
                                                     onClick={() => handleSort('updatedAt')}
                                                 >
                                                     Last Modified {renderSortIcon('updatedAt')}
                                                 </th>
                                             )}
-                                            <th className="text-center py-2" style={{ width: '115px', minWidth: '115px', padding: '0.45rem 0.5rem' }}>
+                                            <th className="text-center" style={{ width: '95px', minWidth: '95px', padding: '0.65rem 0.6rem' }}>
                                                 Action
                                             </th>
                                         </tr>
                                     </thead>
-                                    <tbody style={{ fontSize: '0.86rem' }}>
-                                        {/* Loading Skeleton */}
-                                        {isLoading ? (
-                                            Array.from({ length: 5 }).map((_, idx) => (
-                                                <tr key={`skeleton-${idx}`}>
-                                                    <td className="text-center py-2">
-                                                        <div className="placeholder-glow">
-                                                            <span className="placeholder col-6 rounded" />
-                                                        </div>
+                                    <tbody style={{ fontSize: '0.85rem' }}>
+                                        {isLoading || (isFetching && parties.length === 0) ? (
+                                            Array.from({ length: 6 }).map((_, sIdx) => (
+                                                <tr key={`sk-row-${sIdx}`}>
+                                                    <td className="text-center" style={{ padding: '0.65rem 0.4rem' }}>
+                                                        <div className="sk-checkbox" />
                                                     </td>
-                                                    <td className="text-center py-2">
-                                                        <div className="placeholder-glow">
-                                                            <span className="placeholder col-6 rounded" />
-                                                        </div>
+                                                    <td className="text-center" style={{ padding: '0.65rem 0.4rem' }}>
+                                                        <div className="sk-id" />
                                                     </td>
-                                                    <td className="text-center py-2">
-                                                        <div className="placeholder-glow">
-                                                            <span className="placeholder rounded-circle" style={{ width: '32px', height: '32px', display: 'inline-block' }} />
-                                                        </div>
+                                                    <td className="text-center" style={{ padding: '0.65rem 0.4rem' }}>
+                                                        <div className="sk-btn-more mx-auto rounded-circle" style={{ width: '32px', height: '32px' }} />
                                                     </td>
-                                                    <td className="py-2">
-                                                        <div className="placeholder-glow">
-                                                            <span className="placeholder col-8 rounded" />
-                                                        </div>
+                                                    <td style={{ padding: '0.65rem 0.6rem' }}>
+                                                        <div className="sk-inv-no" style={{ width: '78px' }} />
                                                     </td>
-                                                    <td className="py-2">
-                                                        <div className="placeholder-glow">
-                                                            <span className="placeholder col-10 mb-1 rounded d-block" />
-                                                            <span className="placeholder col-6 rounded d-block" style={{ height: '8px' }} />
-                                                        </div>
+                                                    <td style={{ padding: '0.65rem 0.6rem' }}>
+                                                        <div className="sk-customer" />
                                                     </td>
-                                                    <td className="py-2">
-                                                        <div className="placeholder-glow">
-                                                            <span className="placeholder col-9 rounded d-block mb-1" />
-                                                            <span className="placeholder col-7 rounded d-block" style={{ height: '8px' }} />
-                                                        </div>
+                                                    <td style={{ padding: '0.65rem 0.6rem' }}>
+                                                        <div className="sk-date" style={{ width: '105px' }} />
                                                     </td>
-                                                    <td className="py-2">
-                                                        <div className="placeholder-glow">
-                                                            <span className="placeholder col-8 rounded" />
-                                                        </div>
+                                                    <td style={{ padding: '0.65rem 0.6rem' }}>
+                                                        <div className="sk-inv-no" style={{ width: '115px' }} />
                                                     </td>
-                                                    <td className="py-2">
-                                                        <div className="placeholder-glow">
-                                                            <span className="placeholder col-7 rounded" />
-                                                        </div>
+                                                    <td style={{ padding: '0.65rem 0.6rem' }}>
+                                                        <div className="sk-date" style={{ width: '82px' }} />
                                                     </td>
-                                                    <td className="text-center py-2">
-                                                        <div className="placeholder-glow">
-                                                            <span className="placeholder col-6 rounded-pill" />
-                                                        </div>
+                                                    <td className="text-center" style={{ padding: '0.65rem 0.6rem' }}>
+                                                        <div className="sk-pill" />
                                                     </td>
-                                                    <td className="py-2">
-                                                        <div className="placeholder-glow">
-                                                            <span className="placeholder col-8 rounded" />
-                                                        </div>
+                                                    <td style={{ padding: '0.65rem 0.6rem' }}>
+                                                        <div className="sk-user" />
                                                     </td>
-                                                    <td className="py-2">
-                                                        <div className="placeholder-glow">
-                                                            <span className="placeholder col-7 rounded" />
-                                                        </div>
-                                                    </td>
-                                                    <td className="text-center py-2">
-                                                        <div className="placeholder-glow">
-                                                            <span className="placeholder col-8 rounded" />
+                                                    {isTrash ? (
+                                                        <>
+                                                            <td style={{ padding: '0.65rem 0.6rem' }}>
+                                                                <div className="sk-date" style={{ width: '85px' }} />
+                                                            </td>
+                                                            <td style={{ padding: '0.65rem 0.6rem' }}>
+                                                                <div className="sk-user" />
+                                                            </td>
+                                                        </>
+                                                    ) : (
+                                                        <td style={{ padding: '0.65rem 0.6rem' }}>
+                                                            <div className="sk-date" style={{ width: '95px' }} />
+                                                        </td>
+                                                    )}
+                                                    <td className="text-center" style={{ padding: '0.65rem 0.6rem' }}>
+                                                        <div className="d-flex align-items-center justify-content-center gap-1.5">
+                                                            <div className="sk-btn-more" />
+                                                            <div className="sk-btn-more" />
                                                         </div>
                                                     </td>
                                                 </tr>
                                             ))
                                         ) : isError ? (
-                                            /* Error State */
                                             <tr>
                                                 <td colSpan={isTrash ? 13 : 12} className="text-center py-5">
                                                     <div className="text-danger mb-2">
@@ -658,38 +680,7 @@ const PartyList = () => {
                                                     </Button>
                                                 </td>
                                             </tr>
-                                        ) : displayData.length === 0 ? (
-                                            /* Empty State */
-                                            <tr>
-                                                <td colSpan={isTrash ? 13 : 12} className="text-center py-5">
-                                                    <div className="my-3 text-muted">
-                                                        <div className="mb-2" style={{ fontSize: '2rem' }}>📋</div>
-                                                        <h6 className="fw-semibold text-dark">
-                                                            {isTrash ? 'Recycle Bin is Empty' : 'No Parties Found'}
-                                                        </h6>
-                                                        <p className="text-muted small mb-3">
-                                                            {isTrash
-                                                                ? 'There are no deleted parties in the recycle bin.'
-                                                                : hasActiveFilters
-                                                                    ? 'No parties match your search or filter criteria.'
-                                                                    : 'Get started by creating your first party profile.'}
-                                                        </p>
-                                                        {!isTrash && (
-                                                            hasActiveFilters ? (
-                                                                <Button variant="outline-primary" size="sm" onClick={handleClearFilters}>
-                                                                    Clear Filters
-                                                                </Button>
-                                                            ) : (
-                                                                <Link to="/parties/create" className="btn btn-primary btn-sm">
-                                                                    Add New Party
-                                                                </Link>
-                                                            )
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ) : (
-                                            /* Data Rows */
+                                        ) : displayData.length > 0 ? (
                                             displayData.map((party) => {
                                                 const hasDifferentLegalName =
                                                     party.legalName &&
@@ -698,8 +689,7 @@ const PartyList = () => {
 
                                                 return (
                                                     <tr key={party.id} className={selectedIds.includes(party.id) ? 'table-active' : ''}>
-                                                        {/* Checkbox Column */}
-                                                        <td className="text-center" style={{ padding: '0.45rem 0.3rem' }}>
+                                                        <td className="text-center" style={{ padding: '0.65rem 0.4rem' }}>
                                                             <FormCheck
                                                                 type="checkbox"
                                                                 checked={selectedIds.includes(party.id)}
@@ -707,13 +697,11 @@ const PartyList = () => {
                                                             />
                                                         </td>
 
-                                                        {/* 1. #ID Column (Lesser width) */}
-                                                        <td className="text-center fw-medium text-muted" style={{ padding: '0.45rem 0.3rem' }}>
+                                                        <td className="text-center text-muted font-monospace small" style={{ padding: '0.65rem 0.4rem' }}>
                                                             {party.id}
                                                         </td>
 
-                                                        {/* 2. Logo / Avatar Column (High-Performance CSS Initials) */}
-                                                        <td className="text-center" style={{ padding: '0.45rem 0.3rem' }}>
+                                                        <td className="text-center" style={{ padding: '0.65rem 0.4rem' }}>
                                                             <div
                                                                 className="rounded d-inline-flex align-items-center justify-content-center overflow-hidden bg-soft-primary"
                                                                 style={{
@@ -731,6 +719,8 @@ const PartyList = () => {
                                                                         decoding="async"
                                                                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                                                                         onError={(e) => {
+                                                                            if (e.currentTarget.dataset.errored) return;
+                                                                            e.currentTarget.dataset.errored = '1';
                                                                             e.currentTarget.style.display = 'none';
                                                                             if (e.currentTarget.nextElementSibling) {
                                                                                 e.currentTarget.nextElementSibling.style.display = 'flex';
@@ -754,8 +744,7 @@ const PartyList = () => {
                                                             </div>
                                                         </td>
 
-                                                        {/* 3. Party Code */}
-                                                        <td style={{ padding: '0.45rem 0.5rem' }}>
+                                                        <td style={{ padding: '0.65rem 0.6rem' }}>
                                                             <Badge
                                                                 bg="soft-primary"
                                                                 className="text-primary font-monospace fw-semibold px-2 py-1"
@@ -765,8 +754,7 @@ const PartyList = () => {
                                                             </Badge>
                                                         </td>
 
-                                                        {/* 4. Party Name (Display & Legal) */}
-                                                        <td style={{ padding: '0.45rem 0.5rem' }}>
+                                                        <td style={{ padding: '0.65rem 0.6rem' }}>
                                                             <div className="d-flex flex-column">
                                                                 <span className="fw-semibold text-dark">
                                                                     {party.displayName || party.legalName || '—'}
@@ -783,8 +771,7 @@ const PartyList = () => {
                                                             </div>
                                                         </td>
 
-                                                        {/* 5. Contact (Mobile & Email) */}
-                                                        <td style={{ padding: '0.45rem 0.5rem' }}>
+                                                        <td style={{ padding: '0.65rem 0.6rem' }}>
                                                             <div className="d-flex flex-column gap-1">
                                                                 {party.mobile ? (
                                                                     <div className="d-flex align-items-center gap-1.5">
@@ -800,6 +787,7 @@ const PartyList = () => {
                                                                             onClick={() => handleCopy(party.mobile, `phone-${party.id}`, 'Mobile')}
                                                                             className="btn btn-xs btn-link p-0 text-muted hover-primary ms-1"
                                                                             style={{ border: 'none', background: 'transparent' }}
+                                                                            title="Copy mobile number"
                                                                         >
                                                                             {copiedKey === `phone-${party.id}` ? (
                                                                                 <FaCheck size={10} className="text-success" />
@@ -828,16 +816,14 @@ const PartyList = () => {
                                                             </div>
                                                         </td>
 
-                                                        {/* 6. GSTIN & Status */}
-                                                        <td style={{ padding: '0.45rem 0.5rem' }}>
+                                                        <td style={{ padding: '0.65rem 0.6rem' }}>
                                                             <GstBadge
                                                                 gstRegistered={party.gstRegistered}
                                                                 gstin={party.gstin}
                                                             />
                                                         </td>
 
-                                                        {/* 7. PAN */}
-                                                        <td style={{ padding: '0.45rem 0.5rem' }}>
+                                                        <td style={{ padding: '0.65rem 0.6rem' }}>
                                                             {party.panNumber ? (
                                                                 <div className="d-inline-flex align-items-center gap-1">
                                                                     <span className="font-monospace fw-medium text-dark small">
@@ -848,6 +834,7 @@ const PartyList = () => {
                                                                         onClick={() => handleCopy(party.panNumber, `pan-${party.id}`, 'PAN')}
                                                                         className="btn btn-xs btn-link p-0 text-muted hover-primary"
                                                                         style={{ border: 'none', background: 'transparent' }}
+                                                                        title="Copy PAN"
                                                                     >
                                                                         {copiedKey === `pan-${party.id}` ? (
                                                                             <FaCheck size={10} className="text-success" />
@@ -861,57 +848,47 @@ const PartyList = () => {
                                                             )}
                                                         </td>
 
-                                                        {/* 8. Status */}
-                                                        <td className="text-center" style={{ padding: '0.45rem 0.5rem' }}>
+                                                        <td className="text-center" style={{ padding: '0.65rem 0.6rem' }}>
                                                             <PartyStatusBadge status={party.status} />
                                                         </td>
 
-                                                        {/* 9. Added By */}
-                                                        <td style={{ padding: '0.45rem 0.5rem' }}>
-                                                            <span className="text-dark small">
-                                                                {party.createdBy || '—'}
-                                                            </span>
+                                                        <td style={{ padding: '0.65rem 0.6rem', fontSize: '0.82rem' }} className="text-secondary">
+                                                            {party.createdBy || '—'}
                                                         </td>
 
-                                                        {/* 10. Last Modified or Deleted Info */}
                                                         {isTrash ? (
                                                             <>
-                                                                <td style={{ padding: '0.45rem 0.5rem' }}>
-                                                                    <span className="text-muted small font-monospace">
-                                                                        {party.deletedAt ? moment(party.deletedAt).format('DD/MM/YYYY hh:mm A') : '—'}
+                                                                <td style={{ padding: '0.65rem 0.6rem' }}>
+                                                                    <span className="text-muted small font-monospace" style={{ fontSize: '0.78rem' }}>
+                                                                        {formatDate(party.deletedAt)}
                                                                     </span>
                                                                 </td>
-                                                                <td style={{ padding: '0.45rem 0.5rem' }}>
-                                                                    <span className="text-dark small">
-                                                                        {party.deletedBy || '—'}
-                                                                    </span>
+                                                                <td style={{ padding: '0.65rem 0.6rem', fontSize: '0.82rem' }} className="text-secondary">
+                                                                    {party.deletedBy || '—'}
                                                                 </td>
                                                             </>
                                                         ) : (
-                                                            <td style={{ padding: '0.45rem 0.5rem' }}>
-                                                                <span className="text-muted small font-monospace">
+                                                            <td style={{ padding: '0.65rem 0.6rem' }}>
+                                                                <span className="text-muted small font-monospace" style={{ fontSize: '0.78rem' }}>
                                                                     {formatDate(party.updatedAt || party.createdAt)}
                                                                 </span>
                                                             </td>
                                                         )}
 
-                                                        {/* 11. Action Buttons */}
-                                                        <td className="text-center" style={{ padding: '0.65rem 0.5rem' }}>
-                                                            <div className="action-btn-group">
+                                                        <td className="text-center" style={{ padding: '0.65rem 0.6rem' }}>
+                                                            <div className="d-flex align-items-center justify-content-center gap-1.5 action-btn-group">
                                                                 {!isTrash ? (
                                                                     <>
-                                                                        {/* Primary Action: Quick View */}
                                                                         <Button
                                                                             variant="light"
                                                                             size="sm"
-                                                                            className="btn-action-primary-pdf"
+                                                                            className="btn-action-primary-pdf d-flex align-items-center justify-content-center"
                                                                             onClick={() => handleQuickView(party)}
                                                                             title="Quick View Party Details"
                                                                         >
                                                                             <FaEye size={11} className="text-secondary" />
                                                                         </Button>
 
-                                                                        {/* Secondary Actions 3-Dots Menu */}
                                                                         <TableActionMenu.Trigger
                                                                             isActive={isActionMenuOpen(party.id)}
                                                                             id={`party-actions-${party.id}`}
@@ -919,24 +896,24 @@ const PartyList = () => {
                                                                         />
                                                                     </>
                                                                 ) : canDelete ? (
-                                                                    <div className="d-flex align-items-center gap-1">
+                                                                    <div className="d-flex align-items-center gap-1.5">
                                                                         <Button
                                                                             variant="outline-success"
                                                                             size="sm"
-                                                                            className="btn-action-trash text-success"
+                                                                            className="btn-action-trash"
                                                                             onClick={() => confirmRestore(party.displayName || party.legalName || party.partyCode, () => restoreParty(party.id))}
                                                                             title="Restore Party"
                                                                         >
-                                                                            <FaUndo size={10} />
+                                                                            <FaUndo size={11} />
                                                                         </Button>
                                                                         <Button
                                                                             variant="outline-danger"
                                                                             size="sm"
-                                                                            className="btn-action-trash text-danger"
+                                                                            className="btn-action-trash"
                                                                             onClick={() => confirmPermanentDelete(party.displayName || party.legalName || party.partyCode, () => deleteParty({ id: party.id, isPermanentDelete: true }))}
                                                                             title="Delete Permanently"
                                                                         >
-                                                                            <FaExclamationTriangle size={10} />
+                                                                            <FaExclamationTriangle size={11} />
                                                                         </Button>
                                                                     </div>
                                                                 ) : null}
@@ -945,13 +922,37 @@ const PartyList = () => {
                                                     </tr>
                                                 );
                                             })
+                                        ) : (
+                                            <tr>
+                                                <td colSpan={isTrash ? 13 : 12} className="text-center py-5 text-muted">
+                                                    <div className="py-3">
+                                                        <p className="mb-2 fs-6">
+                                                            {isTrash
+                                                                ? (debouncedSearch ? `No deleted parties matching "${debouncedSearch}"` : 'Recycle Bin is empty.')
+                                                                : (hasActiveFilters ? 'No parties match your search or filter criteria.' : 'No parties found.')
+                                                            }
+                                                        </p>
+                                                        {!isTrash && (
+                                                            hasActiveFilters ? (
+                                                                <Button variant="outline-primary" size="sm" onClick={handleClearFilters}>
+                                                                    Clear Filters
+                                                                </Button>
+                                                            ) : canCreate ? (
+                                                                <Link to="/parties/create" className="btn btn-primary btn-sm">
+                                                                    Add New Party
+                                                                </Link>
+                                                            ) : null
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
                                         )}
                                     </tbody>
                                 </Table>
                             </div>
 
                             {/* 4. Modern Pagination Footer with Rows Per Page */}
-                            {!isLoading && total > 0 && (
+                            {displayData.length > 0 && (
                                 <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 py-3 px-4 border-top">
                                     <div className="d-flex align-items-center gap-3 text-muted small">
                                         <span>
@@ -983,7 +984,7 @@ const PartyList = () => {
                                         pageSize={pageSize}
                                         total={total}
                                         totalPages={totalPages}
-                                        onPageChange={(newPage) => setPage(newPage)}
+                                        onPageChange={handlePageChange}
                                     />
                                 </div>
                             )}
