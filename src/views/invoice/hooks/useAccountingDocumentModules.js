@@ -65,13 +65,13 @@ export default function useAccountingDocumentModules({ invoiceId, setValue, cont
     const safeInvoiceId = invoiceId || 0;
 
     const fetchChallanQuery = useUnmappedInvoiceChallanByInvoiceId(safeInvoiceId, selectedPartyId, {
-        enabled: activeModule === 'challan'
+        enabled: activeModule === 'challan' || currentChallanIds.length > 0
     });
     const fetchPOQuery = useUnmappedPurchaseOrderByInvoiceId(safeInvoiceId, selectedPartyId, {
-        enabled: activeModule === 'purchaseOrder'
+        enabled: activeModule === 'purchaseOrder' || currentPoIds.length > 0
     });
     const fetchEWBQuery = useUnmappedEwayBillByInvoiceId(safeInvoiceId, {
-        enabled: activeModule === 'ewayBill'
+        enabled: activeModule === 'ewayBill' || currentEwayBillIds.length > 0
     });
 
     const deleteChallanQuery = useDeleteInvoiceChallan();
